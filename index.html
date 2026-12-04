@@ -1,0 +1,1452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GPK BOX SMART IPTV</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.13/dist/hls.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    @keyframes flagWave {
+      0%, 100% { transform: perspective(200px) rotateY(-8deg) skewY(-1deg); }
+      50% { transform: perspective(200px) rotateY(8deg) skewY(1deg); }
+    }
+    .kurd-flag-wave { animation: flagWave 3.2s ease-in-out infinite; }
+
+    @keyframes runnerStride {
+      0%, 100% { transform: translateY(0px) rotate(-2deg); }
+      50% { transform: translateY(-10px) rotate(2deg); }
+    }
+    .runner-bob { animation: runnerStride 0.55s ease-in-out infinite; }
+
+    @keyframes legSwingA {
+      0%, 100% { transform: rotate(-28deg); }
+      50% { transform: rotate(32deg); }
+    }
+    @keyframes legSwingB {
+      0%, 100% { transform: rotate(32deg); }
+      50% { transform: rotate(-28deg); }
+    }
+    .leg-a { transform-origin: 50% 0%; animation: legSwingA 0.55s ease-in-out infinite; }
+    .leg-b { transform-origin: 50% 0%; animation: legSwingB 0.55s ease-in-out infinite; }
+
+    @keyframes speedStreak {
+      0% { transform: translateX(120%); opacity: 0; }
+      30% { opacity: 0.85; }
+      100% { transform: translateX(-160%); opacity: 0; }
+    }
+    .streak-1 { animation: speedStreak 1.1s linear infinite; }
+    .streak-2 { animation: speedStreak 1.4s linear infinite 0.35s; }
+    .streak-3 { animation: speedStreak 0.95s linear infinite 0.65s; }
+
+    @keyframes hostWave {
+      0%, 100% { transform: rotate(-12deg); }
+      50% { transform: rotate(22deg); }
+    }
+    .host-arm-wave { transform-origin: 15% 85%; animation: hostWave 1.1s ease-in-out infinite; }
+
+    @keyframes floatSoft {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-7px); }
+    }
+    .float-soft { animation: floatSoft 2.8s ease-in-out infinite; }
+
+    /* Smart TV Remote Focus Ring */
+    .tv-focusable:focus,
+    .tv-focus-active {
+      outline: 3px solid #38bdf8 !important;
+      outline-offset: 2px;
+      box-shadow: 0 0 20px rgba(56, 189, 248, 0.55) !important;
+      transform: scale(1.015);
+      transition: all 0.15s ease;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col selection:bg-blue-600 selection:text-white">
+  <!-- Top Header Bar -->
+  <header class="sticky top-0 z-40 bg-slate-900/90 backdrop-blur-md border-b border-slate-800 px-3 sm:px-6 py-3">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 via-indigo-600 to-emerald-500 flex items-center justify-center font-black text-white shadow-lg">
+          GPK
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-black tracking-tight text-white">GPK BOX SMART</h1>
+            <span class="px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+              LIVE IPTV
+            </span>
+          </div>
+          <p id="subtitle-text" class="text-xs text-slate-400">Private Screen IPTV • iPhone &amp; Smart TV Ready</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button tabindex="0" onclick="toggleLanguage()" class="tv-focusable px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 border border-slate-700 transition">
+          EN / کوردی
+        </button>
+        <button tabindex="0" onclick="cycleTheme()" class="tv-focusable px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 border border-slate-700 transition">
+          Theme
+        </button>
+        <button tabindex="0" onclick="openAdminModal()" class="tv-focusable px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-extrabold text-white shadow-lg shadow-blue-600/20 transition">
+          + Add / M3U
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast Notification -->
+  <div id="toast-box" class="fixed bottom-5 right-5 z-50 hidden px-4 py-3 rounded-2xl bg-slate-900/95 border border-blue-500/40 text-xs sm:text-sm font-bold text-white shadow-2xl backdrop-blur-md"></div>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
+    <!-- Left / Top: Private Screen Player -->
+    <section id="player-column" class="lg:col-span-8 flex flex-col gap-3">
+      <div id="private-screen-box" class="relative w-full aspect-video bg-black rounded-2xl overflow-hidden border border-slate-800 shadow-2xl select-none">
+        <!-- Hidden Inline Video Decoder (Never triggers native iOS fullscreen takeover) -->
+        <video id="hidden-video-decoder" playsinline webkit-playsinline muted crossorigin="anonymous" class="hidden"></video>
+
+        <!-- Private Screen Canvas (Renders Live Video or HD Broadcast Stream inside App) -->
+        <canvas id="private-screen-canvas" onclick="togglePlayPause()" class="w-full h-full block cursor-pointer"></canvas>
+
+        <!-- Top-Left Permanent Kurdistan Flag Badge -->
+        <div class="absolute top-3 left-3 z-30 flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-slate-950/75 backdrop-blur-md border border-white/15 pointer-events-none shadow-lg">
+          <svg class="w-7 h-5 rounded-sm kurd-flag-wave shadow" viewBox="0 0 90 60" xmlns="http://www.w3.org/2000/svg">
+            <rect width="90" height="20" y="0" fill="#ED2939" />
+            <rect width="90" height="20" y="20" fill="#FFFFFF" />
+            <rect width="90" height="20" y="40" fill="#27963C" />
+            <g transform="translate(45,30)" fill="#FEBD11">
+              <circle r="6.5" />
+              <polygon points="0,-13 1.8,-6 -1.8,-6" />
+              <polygon points="0,13 1.8,6 -1.8,6" />
+              <polygon points="-13,0 -6,1.8 -6,-1.8" />
+              <polygon points="13,0 6,1.8 6,-1.8" />
+              <polygon points="-9.2,-9.2 -3.5,-5.5 -5.5,-3.5" />
+              <polygon points="9.2,9.2 3.5,5.5 5.5,3.5" />
+              <polygon points="9.2,-9.2 5.5,-3.5 3.5,-5.5" />
+              <polygon points="-9.2,9.2 -5.5,3.5 -3.5,5.5" />
+            </g>
+          </svg>
+          <span class="text-[10px] sm:text-xs font-black tracking-wider text-white">BJI KURDISTAN</span>
+        </div>
+
+        <!-- Top-Right Permanent GPKbox Watermark -->
+        <div class="absolute top-3 right-3 z-30 px-3 py-1.5 rounded-xl bg-slate-950/75 backdrop-blur-md border border-white/15 pointer-events-none shadow-lg">
+          <span class="text-xs sm:text-sm font-black tracking-tight bg-gradient-to-r from-sky-400 via-white to-emerald-400 bg-clip-text text-transparent">
+            GPKbox
+          </span>
+        </div>
+
+        <!-- Channel #1 Screen: Animated Bilingual Welcome Broadcast (EN / کوردی + 1-Min Auto Scenes + Music) -->
+        <div id="welcome-anim-channel-screen" class="hidden absolute inset-0 z-20 bg-slate-950 flex flex-col items-center justify-center p-4 sm:p-8 overflow-hidden">
+          <div id="welcome-scene-bg" class="absolute inset-0 opacity-30 transition-all duration-1000" style="background: radial-gradient(circle at top, #38bdf8, transparent 65%);"></div>
+
+          <!-- Music & Scene Controls -->
+          <div class="absolute bottom-3 left-3 right-3 z-30 flex items-center justify-between gap-2">
+            <button id="welcome-music-btn" onclick="toggleWelcomeMusic()" class="px-3 py-1.5 rounded-xl bg-blue-600/90 hover:bg-blue-500 text-white text-xs font-extrabold shadow-lg transition">
+              🎵 Music: ON
+            </button>
+            <span id="welcome-scene-timer" class="px-3 py-1 rounded-xl bg-slate-900/85 border border-white/15 text-[11px] font-bold text-amber-300">
+              Scene 1/4 • 60s
+            </span>
+          </div>
+
+          <!-- Animated Presenters & Welcome Banner -->
+          <div class="relative z-10 flex flex-col items-center text-center max-w-2xl">
+            <div class="flex items-center justify-center gap-4 sm:gap-8 mb-3 float-soft">
+              <!-- Presenter 1 (English) -->
+              <div class="flex flex-col items-center">
+                <span class="px-2.5 py-1 rounded-full bg-sky-500/25 border border-sky-400/40 text-[11px] font-extrabold text-sky-200 mb-1.5">
+                  Hello &amp; Welcome!
+                </span>
+                <svg class="w-16 h-16 sm:w-20 sm:h-20" viewBox="0 0 100 100">
+                  <circle cx="50" cy="32" r="16" fill="#fde68a" />
+                  <circle cx="44" cy="30" r="2.2" fill="#0f172a" />
+                  <circle cx="56" cy="30" r="2.2" fill="#0f172a" />
+                  <path d="M44 37 Q50 43 56 37" stroke="#0f172a" stroke-width="2.5" fill="none" stroke-linecap="round" />
+                  <rect x="32" y="52" width="36" height="34" rx="12" fill="#2563eb" />
+                  <g class="host-arm-wave">
+                    <rect x="68" y="42" width="10" height="26" rx="5" fill="#fde68a" />
+                  </g>
+                </svg>
+              </div>
+
+              <!-- Presenter 2 (Kurdish) -->
+              <div class="flex flex-col items-center">
+                <span class="px-2.5 py-1 rounded-full bg-emerald-500/25 border border-emerald-400/40 text-[11px] font-extrabold text-emerald-200 mb-1.5">
+                  بەخێربێن!
+                </span>
+                <svg class="w-16 h-16 sm:w-20 sm:h-20" viewBox="0 0 100 100">
+                  <circle cx="50" cy="32" r="16" fill="#fed7aa" />
+                  <circle cx="44" cy="30" r="2.2" fill="#0f172a" />
+                  <circle cx="56" cy="30" r="2.2" fill="#0f172a" />
+                  <path d="M44 37 Q50 43 56 37" stroke="#0f172a" stroke-width="2.5" fill="none" stroke-linecap="round" />
+                  <rect x="32" y="52" width="36" height="34" rx="12" fill="#059669" />
+                  <g class="host-arm-wave">
+                    <rect x="22" y="42" width="10" height="26" rx="5" fill="#fed7aa" />
+                  </g>
+                </svg>
+              </div>
+            </div>
+
+            <h2 id="welcome-main-title" class="text-xl sm:text-3xl md:text-4xl font-black text-white tracking-tight">
+              Welcome to GPKbox IPTV
+            </h2>
+            <p id="welcome-kurdish-title" class="text-lg sm:text-2xl md:text-3xl font-black text-amber-300 mt-1">
+              بەخێربێن بۆ GPKbox IPTV
+            </p>
+            <p id="welcome-scene-subtitle" class="text-xs sm:text-sm text-slate-300 mt-2 max-w-lg">
+              Enjoy unlimited entertainment, live Kurdish &amp; international channels on your private screen.
+            </p>
+          </div>
+        </div>
+
+        <!-- Channel #2 Screen: Live Time, Date & Year -->
+        <div id="clock-channel-screen" class="hidden absolute inset-0 z-20 bg-gradient-to-br from-slate-950 via-teal-950 to-slate-950 flex flex-col items-center justify-center p-6 text-center">
+          <span class="px-3 py-1 rounded-full bg-teal-500/20 border border-teal-400/40 text-teal-300 text-xs font-extrabold uppercase tracking-widest mb-3">
+            GPKbox Live World Clock
+          </span>
+          <div id="live-clock-time" class="text-4xl sm:text-6xl md:text-7xl font-black tracking-tight text-white tabular-nums drop-shadow-xl">
+            00:00:00
+          </div>
+          <div id="live-clock-date" class="text-base sm:text-2xl font-bold text-teal-200 mt-3">
+            Friday, December 4
+          </div>
+          <div id="live-clock-year" class="mt-2 px-5 py-1.5 rounded-2xl bg-white/10 border border-white/15 text-xl sm:text-3xl font-black text-amber-300 tracking-widest">
+            2026
+          </div>
+        </div>
+
+        <!-- Channel #3 Screen: Runner Wearing Headphones & Watching Screen (Coming Soon) -->
+        <div id="coming-soon-channel-screen" class="hidden absolute inset-0 z-20 bg-gradient-to-br from-indigo-950 via-slate-950 to-purple-950 flex flex-col items-center justify-center p-6 text-center overflow-hidden">
+          <!-- Speed Streaks -->
+          <div class="absolute inset-x-0 top-1/3 h-0.5 bg-sky-400/40 streak-1"></div>
+          <div class="absolute inset-x-0 top-1/2 h-0.5 bg-purple-400/40 streak-2"></div>
+          <div class="absolute inset-x-0 top-2/3 h-0.5 bg-emerald-400/40 streak-3"></div>
+
+          <!-- Runner Character SVG -->
+          <div class="relative z-10 runner-bob mb-3">
+            <svg class="w-32 h-32 sm:w-40 sm:h-40" viewBox="0 0 160 160">
+              <!-- Head + Headphones -->
+              <circle cx="72" cy="40" r="16" fill="#fde68a" />
+              <path d="M55 38 A18 18 0 0 1 89 38" stroke="#38bdf8" stroke-width="5" fill="none" />
+              <rect x="51" y="33" width="7" height="14" rx="3.5" fill="#0284c7" />
+              <rect x="86" y="33" width="7" height="14" rx="3.5" fill="#0284c7" />
+              <!-- Torso -->
+              <rect x="58" y="58" width="26" height="40" rx="11" fill="#6366f1" />
+              <!-- Arm holding Glowing Portable Screen -->
+              <path d="M80 68 L108 62" stroke="#fde68a" stroke-width="7" stroke-linecap="round" />
+              <rect x="106" y="45" width="24" height="34" rx="4" fill="#0f172a" stroke="#38bdf8" stroke-width="2.5" />
+              <text x="118" y="65" fill="#38bdf8" font-size="7" font-weight="bold" text-anchor="middle">GPK</text>
+              <!-- Running Legs -->
+              <g class="leg-a">
+                <rect x="62" y="96" width="9" height="34" rx="4.5" fill="#38bdf8" />
+              </g>
+              <g class="leg-b">
+                <rect x="73" y="96" width="9" height="34" rx="4.5" fill="#818cf8" />
+              </g>
+            </svg>
+          </div>
+
+          <div class="relative z-10 px-5 py-3 rounded-2xl bg-slate-900/80 border border-indigo-400/30 backdrop-blur-md">
+            <h2 class="text-xl sm:text-3xl font-black text-white tracking-tight">GPKbox Coming Soon...</h2>
+            <p class="text-xs sm:text-sm text-indigo-300 font-semibold mt-1">Watch Everywhere • Non-Stop Entertainment</p>
+          </div>
+        </div>
+
+        <!-- Channel #4 Screen: Google Drive Embedded Video Player -->
+        <div id="gdrive-video-channel-screen" class="hidden absolute inset-0 z-20 bg-black">
+          <iframe
+            id="gdrive-video-iframe"
+            src=""
+            class="w-full h-full border-0"
+            allow="autoplay; fullscreen; encrypted-media"
+            allowfullscreen
+          ></iframe>
+        </div>
+
+        <!-- Photo / Banner Channel Screen -->
+        <div id="photo-channel-screen" class="hidden absolute inset-0 z-20 bg-black flex items-center justify-center">
+          <img id="photo-channel-img" src="https://placehold.co/1920x1080/090d16/1e293b?text=+" alt="Channel Feed" class="w-full h-full object-cover" />
+          <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-black/60 flex items-center justify-center p-6 text-center pointer-events-none">
+            <h2 id="photo-channel-caption-text" class="text-2xl sm:text-4xl font-black text-white drop-shadow-lg">GPKbox TV</h2>
+          </div>
+        </div>
+
+        <!-- Stream Buffering Spinner -->
+        <div id="stream-loader" class="hidden absolute inset-0 z-25 bg-black/60 backdrop-blur-sm flex flex-col items-center justify-center pointer-events-none">
+          <div class="w-10 h-10 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mb-2"></div>
+          <span class="text-xs font-bold text-slate-200">Connecting Private Stream...</span>
+        </div>
+      </div>
+
+      <!-- Custom Player Control Bar -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center gap-2">
+          <button tabindex="0" onclick="prevChannel()" class="tv-focusable px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-extrabold text-white transition">
+            ⏮ Prev
+          </button>
+          <button tabindex="0" id="play-pause-btn" onclick="togglePlayPause()" class="tv-focusable px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-extrabold text-white shadow-lg transition">
+            ⏸ Pause
+          </button>
+          <button tabindex="0" onclick="nextChannel()" class="tv-focusable px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-extrabold text-white transition">
+            Next ⏭
+          </button>
+          <button tabindex="0" id="mute-btn" onclick="toggleMute()" class="tv-focusable px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-extrabold text-white transition">
+            🔊
+          </button>
+          <button tabindex="0" onclick="togglePrivateFullscreen()" class="tv-focusable px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-extrabold text-white transition">
+            ⛶
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right / Bottom: Channel Guide & Search -->
+    <aside class="lg:col-span-4 bg-slate-900/90 border border-slate-800 rounded-2xl p-3 sm:p-4 flex flex-col gap-3 max-h-[78vh]">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <h3 class="text-sm font-black uppercase tracking-wider text-slate-200">Channel Guide</h3>
+          <span class="text-[10px] text-slate-400 hidden sm:inline">• Remote Ready</span>
+        </div>
+        <span id="channel-count-badge" class="px-2.5 py-0.5 rounded-full bg-blue-600/20 text-blue-300 text-xs font-extrabold">0</span>
+      </div>
+
+      <!-- Search & Group Filter -->
+      <div class="flex flex-col gap-2">
+        <input
+          id="channel-search"
+          tabindex="0"
+          type="text"
+          oninput="renderChannelList()"
+          placeholder="Search all 118+ channels, movies & radio..."
+          class="tv-focusable w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
+        />
+        <div class="flex items-center gap-2">
+          <button id="tab-all" tabindex="0" onclick="setFilterTab('all')" class="tv-focusable flex-1 py-1.5 rounded-xl bg-blue-600 text-white text-xs font-extrabold transition">
+            All
+          </button>
+          <button id="tab-fav" tabindex="0" onclick="setFilterTab('favorites')" class="tv-focusable flex-1 py-1.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-extrabold transition">
+            ★ Favorites
+          </button>
+          <select id="category-select" tabindex="0" onchange="setCategoryFilter(this.value)" class="tv-focusable flex-1 py-1.5 px-2 rounded-xl bg-slate-950 border border-slate-800 text-xs font-bold text-slate-200">
+            <option value="ALL">All Groups</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Channel List Container -->
+      <div id="channel-list" class="flex-1 overflow-y-auto space-y-2 pr-1"></div>
+    </aside>
+  </main>
+
+  <!-- Add Channel / Load M3U (Local File or Google Drive Link) Modal -->
+  <div id="admin-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-black text-white">Add Channel or Load M3U Playlist</h3>
+        <button onclick="closeAdminModal()" class="text-slate-400 hover:text-white text-sm font-bold px-2 py-1">✕</button>
+      </div>
+
+      <!-- Section 1: Single Channel / Google Drive Video Link -->
+      <div class="space-y-2 border-b border-slate-800 pb-4">
+        <p class="text-xs font-extrabold text-sky-400 uppercase tracking-wider">1. Add Single Channel or Google Drive Video</p>
+        <input id="custom-ch-name" type="text" placeholder="Channel Name (e.g., GPK Movie)" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white" />
+        <input id="custom-ch-url" type="text" placeholder="Stream URL (.m3u8 / .mp4) or Google Drive Video Link" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white" />
+        <button onclick="addCustomChannelFromModal()" class="w-full py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-extrabold text-white transition">
+          + Add Channel to Top
+        </button>
+      </div>
+
+      <!-- Section 2: Load Remote M3U URL or Google Drive M3U File Link -->
+      <div class="space-y-2 border-b border-slate-800 pb-4">
+        <p class="text-xs font-extrabold text-emerald-400 uppercase tracking-wider">2. Load Google Drive M3U Link or Remote M3U URL</p>
+        <div class="flex gap-2">
+          <input id="m3u-url-input" type="text" placeholder="https://drive.google.com/file/d/... or .m3u URL" class="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white" />
+          <button onclick="loadPlaylistFromInput()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-extrabold text-white transition">
+            Load
+          </button>
+        </div>
+        <p class="text-[11px] text-slate-400">Tip: Set Google Drive file access to "Anyone with the link".</p>
+      </div>
+
+      <!-- Section 3: Upload Local .M3U / .M3U8 File from Device -->
+      <div class="space-y-2">
+        <p class="text-xs font-extrabold text-indigo-400 uppercase tracking-wider">3. Upload Local .M3U / .M3U8 File from Device</p>
+        <input
+          id="m3u-file-input"
+          type="file"
+          accept=".m3u,.m3u8,text/plain"
+          onchange="handleM3UFileUpload(event)"
+          class="w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-extrabold file:bg-indigo-600 file:text-white hover:file:bg-indigo-500 cursor-pointer"
+        />
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Storage Keys
+    const STORAGE_KEYS = {
+      FAVORITES: "gpkbox_favorites_v1",
+      PINNED: "gpkbox_pinned_v1",
+      DELETED: "gpkbox_deleted_v1",
+      CUSTOM: "gpkbox_custom_v1",
+      TOP_ORDER: "gpkbox_top_order_v1"
+    };
+
+    function safeGetJSON(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch (e) {
+        return fallback;
+      }
+    }
+
+    function safeSetJSON(key, val) {
+      try {
+        localStorage.setItem(key, JSON.stringify(val));
+      } catch (e) {}
+    }
+
+    // Stream Decryption Helper (Unlocks AES-encrypted stream links from KRD Online TV)
+    const KRD_SECRET_KEY = "KRD_MEDIA_SECURE_KEY_2026";
+    const KRD_API_KEY = "$2a$10$Yac8D7hE18dvTIOFkWIgmebzK7fHHtkdEHgq1s6GOae.AQ6rKBUYS";
+    const KRD_SERVER_BIN = "6adf91edffd5d160538d9cc7";
+
+    function decryptStreamUrl(ciphertext) {
+      if (!ciphertext) return "";
+      if (!ciphertext.startsWith("U2FsdGVkX1")) return ciphertext;
+      try {
+        if (window.CryptoJS) {
+          const bytes = CryptoJS.AES.decrypt(ciphertext, KRD_SECRET_KEY);
+          const decoded = bytes.toString(CryptoJS.enc.Utf8);
+          return decoded || ciphertext;
+        }
+      } catch (e) {}
+      return ciphertext;
+    }
+
+    function mapImportedGroup(category, genre) {
+      const cat = (category || "").toLowerCase();
+      const g = (genre || "").toLowerCase();
+      if (cat === "film") return "Movies (فیلم)";
+      if (cat === "series") return "Series (زنجیرە)";
+      if (cat === "radio") return "Radio (ڕادیۆ)";
+      if (cat === "youtube") return "YouTube";
+      if (g === "kurdi") return "Kurdish TV (کوردی)";
+      if (g === "sport") return "Sports (وەرزش)";
+      if (g === "news") return "News (هەواڵ)";
+      if (g === "quran") return "Quran (قورئان)";
+      if (g === "kids") return "Kids (منداڵان)";
+      if (g === "arabe") return "Arabic (عەرەبی)";
+      if (g === "farsi") return "Persian (فارسی)";
+      if (g === "turke") return "Turkish (تورکی)";
+      return "Live TV";
+    }
+
+    // Built-In Permanent Top Channels
+    const TOP_CHANNELS = [
+      {
+        id: "ch_top_1_welcome",
+        name: "Welcome to GPKbox (EN / کوردی)",
+        group: "GPK LIVE",
+        logo: "https://placehold.co/80x80/1d4ed8/ffffff?text=1",
+        mediaType: "welcome-anim",
+        url: ""
+      },
+      {
+        id: "ch_top_2_clock",
+        name: "GPKbox Time, Date & Year",
+        group: "GPK LIVE",
+        logo: "https://placehold.co/80x80/0f766e/ffffff?text=2",
+        mediaType: "clock",
+        url: ""
+      },
+      {
+        id: "ch_top_3_runner",
+        name: "GPKbox Coming Soon...",
+        group: "GPK LIVE",
+        logo: "https://placehold.co/80x80/4338ca/ffffff?text=3",
+        mediaType: "coming-soon",
+        url: ""
+      },
+      {
+        id: "ch_top_4_gdrive",
+        name: "GPKbox Drive Video",
+        group: "GPK VIDEOS",
+        logo: "https://placehold.co/80x80/b45309/ffffff?text=4",
+        mediaType: "gdrive-video",
+        url: "https://drive.google.com/file/d/1hvNtdZFOGSVNuMy__mqsmioS78T8eTta/view",
+        previewUrl: "https://drive.google.com/file/d/1hvNtdZFOGSVNuMy__mqsmioS78T8eTta/preview"
+      }
+    ];
+
+    // Full Extracted Catalog (All 114 Live TV Channels, Movies, Sports, Kids, Quran & Radio Stations)
+    const IMPORTED_KRD_CATALOG = [
+      { title: "Channel 8 ᴴᴰ", category: "live", genre: "news", url: "https://live.channel8.com/Channel8-Kurdish/tracks-v4a1/mono.m3u8", img: "https://mixmedia.tv/wp-content/uploads/2024/01/cannel-8.png" },
+      { title: "Rudaw ᴴᴰ", category: "live", genre: "news", url: "https://live.rudaw.net/hls/rudaw-tv/master.m3u8", img: "https://mixmedia.tv/wp-content/uploads/2022/08/rwdaw.png" },
+      { title: "Kurdsat ᴴᴰ", category: "live", genre: "kurdi", url: "https://hlspackager.akamaized.net/live/DB/KURDSAT_HD/HLS/KURDSAT_HD-avc1_2500000=10002,mp4a_128000=20000.m3u8", img: "https://mixmedia.tv/wp-content/uploads/2022/08/kurdsat.png" },
+      { title: "Kurdsat News ᴴᴰ", category: "live", genre: "news", url: "https://hlspackager.akamaized.net/live/DB/KURDSAT_NEWS/HLS/KURDSAT_NEWS-avc1_2500000=10002,mp4a_128000=20000.m3u8", img: "https://mixmedia.tv/wp-content/uploads/2022/08/kurdsat-news.png" },
+      { title: "NRT NEWS ᴴᴰ", category: "live", genre: "news", url: "U2FsdGVkX18Ss5Dfyf2LclNc7q9N0Jf+3DfEzj0Q3TVar9KV6OI2GBRiGp3Pd9iLynsLcbHUSd3eAe6+G9nsrQAudEUbn6j6WTYxnIWkDbc=", img: "https://mixmedia.tv/wp-content/uploads/2022/08/nrt-1.png" },
+      { title: "AVA TV ᴴᴰ", category: "live", genre: "news", url: "https://ava4.store/upload/images/720.m3u8", img: "https://i.postimg.cc/VNY2Kq2r/20260624-215712.png" },
+      { title: "Kurdistan 24 ᴴᴰ", category: "live", genre: "news", url: "https://hlspackager.akamaized.net/live/DB/K24/HLS/K24.-avc1_2500000=10002,mp4a_128000=20000.m3u8", img: "https://mixmedia.tv/wp-content/uploads/2022/08/k-24.png" },
+      { title: "Kurdistan ᴴᴰ", category: "live", genre: "kurdi", url: "https://5a3ed7a72ed4b.streamlock.net/live/SMIL:myStream.smil/chunklist.m3u8", img: "https://mixmedia.tv/wp-content/uploads/2022/08/kurdstan-tv.png" },
+      { title: "Nucha ᴴᴰ", category: "live", genre: "kurdi", url: "https://hlspackager.akamaized.net/live/DB/NU_TV/HLS/NU_TV.m3u8", img: "https://i.postimg.cc/66m13Rjc/20260624-131338.png" },
+      { title: "Zagros 24 ᴴᴰ", category: "live", genre: "kurdi", url: "http://hlspackager.akamaized.net/live/DB/ZAGROS_24/HLS/ZAGROS_24-avc1_2500000=10002,mp4a_128000=20000.m3u8", img: "https://zagros24.net/wp-content/uploads/2026/02/222-scaled.png" },
+      { title: "SPEDA ᴴᴰ", category: "live", genre: "kurdi", url: "http://109.71.252.138/Spedatv/tracks-v1a1/mono.m3u8?token=yusfstore3434fyusfstore3434yusfstore3434yusfstore3434yusfstore3434fwestrqwerwefwefrwefwefwes", img: "https://upload.wikimedia.org/wikipedia/commons/6/61/Speda_TV_Logo.jpg" },
+      { title: "Welat ᴴᴰ", category: "live", genre: "kurdi", url: "http://stream.welattv.net:1935/welat/tv/playlist.m3u8", img: "https://yt3.googleusercontent.com/_laY0R4yVfeK2cuyVzQiqLdKWPOrTzWiiazSqwn1JD-uM1dFA7J-SmS7PUufdmwLz5OVoR55DA=s900-c-k-c0x00ffffff-no-rj" },
+      { title: "Payam ᴴᴰ", category: "live", genre: "kurdi", url: "https://media2.streambrothers.com:1936/8218/8218/chunklist_w2133462783.m3u8", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTwZm-5kendAuG93FwikYl_qJEvK4LNYbwh3CwY8Z4Agg&s=10" },
+      { title: "Waar Media ᴴᴰ", category: "live", genre: "kurdi", url: "http://live.kwikmotion.com/waarmedialive/waarmedia.smil/waarmediapublish/waarmedia_source/chunks.m3u8", img: "https://play-lh.googleusercontent.com/aKPl-HuizsCh1U3WS0pa86AkA4MTjF0I2EPpfsRFQH_CtO6e723ngYvq_a8zZMspVj-aeY10EaoGgG5QXipJ" },
+      { title: "Kurd Channel ᴴᴰ", category: "live", genre: "kurdi", url: "http://kurdchhls.wns.live/hls/stream.m3u8", img: "https://yt3.googleusercontent.com/RihQd8lOLF5H8i-PhAK1tfij3RUEdANdFYIEWl5iM_W3qGMpVs1WDfs3f_G_yW-XPHie9YFj5g=s900-c-k-c0x00ffffff-no-rj" },
+      { title: "Gali Kurdistan ᴴᴰ", category: "live", genre: "kurdi", url: "http://live.host247.net/gk/gksat/playlist.m3u8", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcS8JClNUJHVPpZO3Yy1tyrMopoy-A9tRtH5XWvCvNUKPA&s=10" },
+      { title: "GK PLUS ᴴᴰ", category: "live", genre: "kurdi", url: "https://live.host247.net/gk/gkplus/playlist.m3u8", img: "https://play-lh.googleusercontent.com/NxMXgHL_wcmBgBSSanBQPoAhUft0dz7UP3EAth9Y3rtvUR3A1tpycBa5PEYZ0-qh0o7cM7dH4IGWtr8C-NsuHQ" },
+      { title: "Kirkuk ᴴᴰ", category: "live", genre: "kurdi", url: "https://live.kirkuklive.live/hls/stream/index.m3u8", img: "https://mixmedia.tv/wp-content/uploads/2022/08/kirkuk-1.png" },
+      { title: "Kurdmax ᴴᴰ", category: "live", genre: "kurdi", url: "https://stream.kurdmax.tv", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcREo-1x3bbyq4xG19y3NT-WbFUWYlgO7ULlcCpb2Ti4ew&s=10" },
+      { title: "Kurdmax HD", category: "live", genre: "kurdi", url: "https://kurdtv.org/api/public/hls?u=https://stream.kurdmax.tv/app/kurdmax-sorani1/ts:playlist.m3u8", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQRhS9bmjLHKM4O4-ERg9kZtqgnDlo-puZlT4KFxT4nog&s=10" },
+      { title: "Kurdmax SHOW ᴴᴰ", category: "live", genre: "kurdi", url: "U2FsdGVkX19xrBxEXr0+YWQ8Vzbm/X0HyAHPVD2MsuXVd6XJPh4A7wnreybgls9doHyb9BlYcqaDQZVz4DyQsFjVl/R05Lht6hhr7ueSML712+9u7Mf4PJyownRPWbJ1", img: "https://kurdmaxcms.com/asset/image/page/show-760-x-760.png" },
+      { title: "TRT KURDi ᴴᴰ", category: "live", genre: "kurdi", url: "http://tv-trtkurdi.medya.trt.com.tr/master_720.m3u8", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSn7xBKhegsegKhfxvx1jnn3Ysn68fcejVHYSle4ABvwsRxKsYvIchKl3Q&s=10" },
+      { title: "Soran Entertainment ᴴᴰ", category: "live", genre: "kurdi", url: "http://avrstream.com:1935/live/SoranEntertainment/playlist.m3u8", img: "https://yt3.googleusercontent.com/fnlOclpn4TPCxmCTF6NryvufnHBa6nuweGFDUoYRXf1byorWRb9ZcAJI0DNNCfY8d_t-phm1=s900-c-k-c0x00ffffff-no-rj" },
+      { title: "RED ᴴᴰ", category: "live", genre: "kurdi", url: "http://avrstream.com:1935/live/REDTV/tracks-v1a1/mono.m3u8", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQP15rmeStm9JHUPOLGoICz_vkMWCNaJGUobRz4A37fSazASOLbAz5C9Lc&s=10" },
+      { title: "One Plus HD", category: "live", genre: "kurdi", url: "https://lbgo.bozztv.com/ssh101/ssh101/oneplus4k/chunks.m3u8", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ0UmgHO4IGvG4kT6kRowTSUBUuK2N4gaibxfuRHKCDbQ&s=10" },
+      { title: "Mix Kurdy ᴴᴰ", category: "live", genre: "kurdi", url: "http://avrstream.com:1935/live/Mix-kurdy/playlist.m3u8", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTIZBDLYJ4QPXXGq2bWKgkzLQc1qV00h2ALBVc7ogByqg&s=10" },
+      { title: "infinity ᴴᴰ", category: "live", genre: "kurdi", url: "https://cdn.karwan.tv/infinity-tv/tracks-v1a1/mono.m3u8", img: "https://images-platform.99static.com//zu2c9Xp1n165IJV2Ei90TZU4bZA=/1058x1066:1928x1935/fit-in/590x590/99designs-contests-attachments/138/138866/attachment_138866070" },
+      { title: "Kahk ᴴᴰ", category: "live", genre: "kurdi", url: "http://bblserver.ddns.net:1935/stream/khakhd/playlist.m3u8", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSgi-UNPS9aLTWAGJmnLOmReldyM-PsAk8N16cGEFdl9w&s=10" },
+      { title: "Avar ᴴᴰ", category: "live", genre: "kurdi", url: "http://avr.host247.net/live/AvarTv/playlist.m3u8", img: "https://play-lh.googleusercontent.com/fzm52QU5w0cQq_UaJ2rRvT7Lk6qhyvlg4KjZfeILdLCSiaxRl2ETN_qxr7U5Pvgtmpe-LOCBrWpOSAr2AXwthg=w526-h296-rw" },
+      { title: "Derin ᴴᴰ", category: "live", genre: "kurdi", url: "http://baskhd.ddns.net:40/live/Derin/index.m3u8", img: "https://mixmedia.tv/wp-content/uploads/2022/08/derin.png" },
+      { title: "Walla ᴴᴰ", category: "live", genre: "kurdi", url: "U2FsdGVkX19LfDhTaFMir4keiBxZsWQBwVK2u7XR8x8e8nc5Xb9+u+PAbaMjR2zXquLJ6GPfGQINxY0hdIBPIQ==", img: "https://i.postimg.cc/JzX5dYvf/20260712-200922.png" },
+      { title: "Barin Family ᴴᴰ", category: "live", genre: "kurdi", url: "U2FsdGVkX1/aGXgqHHYY35Sp7+S+SwZZMcy7wBKEVdTthlHbmwofoq1H0B7SPBeAdIu5/9ED9M6XbbLo5WJNzLuw9dRR/3VWiadZLlAw1OE=", img: "https://i.postimg.cc/JzX5dYvf/20260712-200922.png" },
+      { title: "Barin Doc ᴴᴰ", category: "live", genre: "kurdi", url: "U2FsdGVkX18r0kiug/1fzoGIhzMh0xrnq81B5sQQa58Um5h0AB7ZPpypERGhACssgEo7/+KgDQVxnGWTJc7dFrNE1snhBos3kX1B4tcwucI=", img: "https://i.postimg.cc/JzX5dYvf/20260712-200922.png" },
+      { title: "New Family ᴴᴰ", category: "live", genre: "kurdi", url: "U2FsdGVkX1+6C4MZmnEnA04AQGSoIYaceeZz6xRUcDhf0P0Z8AD7x3Yf9Dvg3JrS0faGcF88OALct+2zAztPOg==", img: "https://i.postimg.cc/JzX5dYvf/20260712-200922.png" },
+      { title: "New Movies ᴴᴰ", category: "live", genre: "kurdi", url: "U2FsdGVkX19gV+kI/yHIlJzF17TVxYM1pbye+nfIhxYHDxIXYjUtq6v1U0I+GBryYJab/xg1DVQD9ZDhM0tZjw==", img: "https://i.postimg.cc/JzX5dYvf/20260712-200922.png" },
+      { title: "New Action ᴴᴰ", category: "live", genre: "kurdi", url: "U2FsdGVkX19S1Akm807P/W1gcHrzAJYAwbkw9xEuU4l4IQdnAIy/szPmjBh3pNblfO7h/OeRRidJnvCTExlBUA==", img: "https://i.postimg.cc/JzX5dYvf/20260712-200922.png" },
+      { title: "MMN ᴴᴰ", category: "live", genre: "kurdi", url: "U2FsdGVkX18OhIj/HI0fYEzOPS/fpmNUEh9MQ7L6VyNZfJc6r18s63IWuXm5VFh8x71rFIbdLiAyAvW0+ekK8lHDZixhILX+VkZ/5pQiEdU=", img: "https://i.postimg.cc/JzX5dYvf/20260712-200922.png" },
+      { title: "MMN Documentary ᴴᴰ", category: "live", genre: "kurdi", url: "U2FsdGVkX19zilkUbM9h6dI4rGd+n+GFD4rihqiy+lyxJtFtXNegR8xFp1daqbnJONs4uyrL5CHVzBVkeMybBeUaapKZ3xhWKggb2+BJRa4=", img: "https://i.postimg.cc/JzX5dYvf/20260712-200922.png" },
+      { title: "MMN Action ᴴᴰ", category: "live", genre: "kurdi", url: "U2FsdGVkX1/W86ZwBNLO0014xj93WZ9TzA9yzV80hoT8ga29utqegNcPPUN+yTJ/W6v8LlMK9qDk/wEHFlhsCMfVr5DNejjizj/olEGL6OM=", img: "https://i.postimg.cc/JzX5dYvf/20260712-200922.png" },
+      { title: "MMN Movies ᴴᴰ", category: "live", genre: "kurdi", url: "U2FsdGVkX1+5ayZ4BhWPHOQQvDFViZuFqIIO0OLN35sR2s435MwFHNfSy0Gy93kmJKCA5W62gViWueMwHWo33OQZKxKi5B1MkIflC4Kq+JI=", img: "https://i.postimg.cc/JzX5dYvf/20260712-200922.png" },
+      { title: "MMN Music ᴴᴰ", category: "live", genre: "kurdi", url: "U2FsdGVkX1+bFMR4ryOZQJcnhsn5PRKdzWcl+7KC8mk7E4Pl1tECUIjCv88kAIfbtBDnlk/x/Q7+6i/QK3K0X3sRT57dLnOESir6Lg/hG6Y=", img: "https://i.postimg.cc/JzX5dYvf/20260712-200922.png" },
+      { title: "4KURD ᴴᴰ", category: "live", genre: "kurdi", url: "https://4kuhls.persiana.live/hls/stream.m3u8", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRKonU489QV7-5q2vQENrJnaZLN1m-74UKsSSPbLzou-oP29QxvSoZofIy5&s=10" },
+      { title: "Amozhgary ᴴᴰ", category: "live", genre: "quran", url: "http://app-live.org/live/3268334b/index.m3u8", img: "https://lh3.googleusercontent.com/YNFQ7A_GqqfwzneRZXX3zmOGxcTFyH-AOdCzEfmnlN4kZlv97pjIVhopBc54fgiSTQ" },
+      { title: "Bangawaz ᴴᴰ", category: "live", genre: "quran", url: "http://bangawaztv.ddns.net:40/live/bangawaztv/tracks-v1a1/mono.m3u8", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSGncIgBDpD8xMOZysiY6dgbVlm3UoMp3ukFl5HkOC7cw&s=10" },
+      { title: "Komall", "category": "live", genre: "quran", url: "https://lbgo.bozztv.com/ssh101/ssh101/onetvkomall/chunks.m3u8", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQG05nGxOKMLKzl5DyZFTTF74NTIIMmyMrvJue6BUVwIyXJ1MDmMrn6arfv&s=10" },
+      { title: "Bask ᴴᴰ", category: "live", genre: "quran", url: "http://baskhd.ddns.net:40/live/baskhd/playlist.m3u8", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTcBqtYt4wJl1F4gnM9brj4wx3D0yJN_iHNAgRzQvFzmg&s=10" },
+      { title: "MMN Quran ᴴᴰ", category: "live", genre: "quran", url: "http://mmn.mypsx.net:1935/live/mmnhdquran/chunklist.m3u8", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQdkiYklpykY1gb8qB-6Va7d7Qv8l2UIdAh1mlISm9Gug&s" },
+      { title: "Mihrab ᴴᴰ", category: "live", genre: "quran", url: "http://baskhd.ddns.net:40/live/MihrabTV/playlist.m3u8", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ_bpsue_qjtXL-naiVFPTmOkdMwClNaJGCM3a_J30S3g&s=10" },
+      { title: "imk Quran ᴴᴰ", category: "live", genre: "quran", url: "http://avrstream.com:1935/live/IMKQURANHD/playlist.m3u8", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcS62Kwu3KjtfRzDaR1IhMcoreVC0jUgDEgmep7E10NNSQ&s=10" },
+      { title: "UTV2 ᴴᴰ", category: "live", genre: "quran", url: "U2FsdGVkX1/z1V3Wh3TdNcZMZOZNxhBdc5BjbG3Bz+sLcjcJqGNbdNSJssSPBXN62tgufFZ6IoIm0ztxBsREE+U24Klw+d9yxY9ec2/M4aQbuV3Izd50wIOIsWPlpsl91JX763Uuq3urS8EOyKvW8A==", img: "https://i.postimg.cc/JzX5dYvf/20260712-200922.png" },
+      { title: "SADA ᴴᴰ", category: "live", genre: "quran", url: "http://sada-hd.ddns.net:40/live/sadatv/index.m3u8", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSDMZHZvnHXy4wCVt5Og6cFSpTQhgAhlWywX4sHel2Fig&s=10" },
+      { title: "Esra ᴴᴰ", category: "live", genre: "quran", url: "https://live20.bozztv.com/giatv/giatv-ESRAHD/ESRAHD/chunks.m3u8", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSxDsH5rbAcgRrBg08RIo20rSCrdIy2sYL_Xo4ecm7blQ&s=10" },
+      { title: "Farmoda ᴴᴰ", category: "live", genre: "quran", url: "U2FsdGVkX19mdMk7G9jw5AH495x+R5D8iVhyfHpfnPlFUCXsj9p7XIRLn/3X6U97kTVTPwg0iVjxMHcSN2NM0/+dFDKxltI/utYDagV7Kwo=", img: "https://i.postimg.cc/JzX5dYvf/20260712-200922.png" },
+      { title: "Saudi For Sunnah ᴴᴰ", category: "live", genre: "quran", url: "https://cdn-globecast.akamaized.net/live/eds/saudi_sunnah/hls_roku/index.m3u8", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQekbxWPN9RzGXaUAo3CgSYwvor3-qjrbOgxVTwK51fGg&s=10" },
+      { title: "Quran Al Karem ᴴᴰ", category: "live", genre: "quran", url: "https://cdn-globecast.akamaized.net/live/eds/saudi_quran/hls_roku/index.m3u8", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRJP12RJbR1yuwLrytjQy_YlQnV-hEpjbNINjvYClyfFw&s=10" },
+      { title: "iqra ᴴᴰ", category: "live", genre: "quran", url: "https://playlist.fasttvcdn.com/pl/dlkqw1ftuvuuzkcb4pxdcg/Iqraafasttv3/playlist/0.m3u8", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRRReGIx1FwHR4sqGgxSNPp76v_sC_bhsIPptAUL3xT7w&s" },
+      { title: "Afarin Kids ᴴᴰ", category: "live", genre: "kids", url: "http://afarinTV.flashmediacast.com:1935/afarinTV/livestream/playlist.m3u8", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTCTgZRZosxJIYACO8_kTsN9tIn4jiJH0fqUNfDmumVDw&s=10" },
+      { title: "Afarin Baxcha ᴴᴰ", category: "live", genre: "kids", url: "http://afarintv2.flashmediacast.com:1935/afarinTV/livestream/playlist.m3u8", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTCTgZRZosxJIYACO8_kTsN9tIn4jiJH0fqUNfDmumVDw&s=10" },
+      { title: "Zarok Sorani ᴴᴰ", category: "live", genre: "kids", url: "https://zindisorani.zaroktv.com.tr/hls/0/stream.m3u8", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSgyF8ZuYKI_FG1RZrIlnGh851BEv3hlzqCxbrB6jTx8g&s=10" },
+      { title: "Kidco kids ᴴᴰ", category: "live", genre: "kids", url: "http://avrstream.com:1935/live/kidcohd/playlist.m3u8", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTnl0kTpRXq-bNthc_HKrIuZuEyCngHjL4XWd9zaovSSQ&s=10" },
+      { title: "Spi kids ᴴᴰ", category: "live", genre: "kids", url: "https://live20.bozztv.com/giatv/giatv-spikids4k2025/spikids4k2025/chunks.m3u8", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTm16iDelzPudh-vuS7Anvzp6nhFuaVSczZm0sJYUkqOQ&s=10" },
+      { title: "Znar Kids ᴴᴰ", category: "live", genre: "kids", url: "https://live20.bozztv.com/giatv/giatv-znarkids/znarkids/chunks.m3u8", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcS2oz7-ZeE80OU3aoJuffnOdRDCIREDooP_HYR1Y3ekGA&s=10" },
+      { title: "Tom and Jery ᴴᴰ", category: "live", genre: "kids", url: "http://live20.bozztv.com/giatvplayout7/giatv-208314/playlist.m3u8", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSQkfv5IRnL0jdjHXr9kx7EIvEKiE90kNCQl78UegCY6g&s=10" },
+      { title: "HODHOD ᴴᴰ", category: "live", genre: "kids", url: "https://northtelecom.b-cdn.net/hodhodtv.m3u8", img: "https://hodhodfarsi.ir/assets/icons/logo/hodhod.png" },
+      { title: "GEM KIDS ᴴᴰ", category: "live", genre: "kids", url: "https://northtelecom.b-cdn.net/GEMKIDS/1_1001_Video.m3u8", img: "https://gemkidsinternational.com/assets/img/pre.png" },
+      { title: "PBS KIDS ᴴᴰ", category: "live", genre: "kids", url: "http://2-fss-2.streamhoster.com/pl_140/amlst:200914-1298290/playlist.m3u8", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQLGYiAdfK3MzVKW-XAfibrlo84-aL92_5byqlsuq5LLg&s=10" },
+      { title: "ZooMoo ᴴᴰ", category: "live", genre: "kids", url: "http://zoomoo-samsungau.amagi.tv/playlist.m3u8", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQZQlb5CAmd0vv2MiplCjcp8-PLUtb53NOVnPzSogBG9Q&s=10" },
+      { title: "duck Kids", category: "live", genre: "kids", url: "https://dash3.antik.sk/live/duck_tv/index.m3u8", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTFhXjPZIqNb8bYZHxaphseNgw7u2TYjkGF2BVI0_gXLQ&s=10" },
+      { title: "Minika Kids ᴴᴰ", category: "live", genre: "kids", url: "http://rnttwmjcin.turknet.ercdn.net/lcpmvefbyo/minikago/minikago_720p.m3u8", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQTCUvwTX0Rx4-LB_ybGAMPnqPiulNfLfjGESeXA5caMQ&s=10" },
+      { title: "Minikago cocuk ᴴᴰ", category: "live", genre: "kids", url: "https://rnttwmjcin.turknet.ercdn.net/lcpmvefbyo/minikago_cocuk/minikago_cocuk_720p.m3u8", img: "https://images.seeklogo.com/logo-png/52/2/minika-cocuk-logo-png_seeklogo-520742.png" },
+      { title: "AVA SPORT ᴴᴰ", category: "live", genre: "sport", url: "U2FsdGVkX1+c8iXTLNd9SG6/YmywcXvA5rscGtxB7jhVrb0Z2GqU3KvIsdp2K977MCAJYs9inSxJ+WtJIkwQpLk4DEocMo7vMkO9KUesblw=", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcS_O5kvWkmwrVsR82EmYQa5ZAT3QW-4aH2FJ8Y1WSUM5w&s" },
+      { title: "NRT SPORT ᴴᴰ", category: "live", genre: "sport", url: "U2FsdGVkX19+FWxWLsOjQmCglV67SnTybc8Jvqvg/A/HgwyPYFMt+C2RJlpEE6MRHTJRPh1oENonAqcNpecRhbpTFbsKVtassbGr+qW2aqw=", img: "https://mixmedia.tv/wp-content/uploads/2022/08/nrt-sport.png" },
+      { title: "Astera Sport ᴴᴰ", category: "live", genre: "sport", url: "U2FsdGVkX18zaJc1l6OXgrpXCQIqcXDktlZT7nf6x2+Fvtt5GFojbXGgyye3Nl7XSJOL9vk5yJbbLm8U0j3iGBKJpprf1fO4UqYowr9mBOTzQOMRoqKuelfNOXrJ5bQFxZptyJv62uJxzUrYmG3xkQ==", img: "https://mixmedia.tv/wp-content/uploads/2022/08/astera-sport.png" },
+      { title: "MMN SPORT ᴴᴰ", category: "live", genre: "sport", url: "U2FsdGVkX18copIeuVWYwjFURJK2BIAD8m49b5uf6UPezkwSqY/isd+UOUJJ0DHYUmi30MEcCc9rmOX0cHxTs86cAe46Cm2md6TnJXFXeVQ=", img: "https://i.postimg.cc/JzX5dYvf/20260712-200922.png" },
+      { title: "Gawhar Sport HD", category: "live", genre: "sport", url: "https://cdn.karwan.tv/gewher-sport/index.m3u8", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRh1yyZ8Du7_uWZ8ptfM04esEO_2yhgBxDK2rRzglbJkA&s=10" },
+      { title: "Iraq Sport ᴴᴰ", category: "live", genre: "sport", url: "https://imn-live.esite-lab.com/hls/iraqia-sports-1.m3u8", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSfAlinTG98XDeHTYDgKV7o6M1ymzB_tF5r92oyFc709A&s=10" },
+      { title: "Persiana SPORT 2 ᴴᴰ", category: "live", genre: "sport", url: "https://pepsi.abntv.live/hls/4spstream.m3u8", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcS-dbeebGhSy4yb2X0IAohftyiKxPaMI5wmgCpavXT9CA&s=10" },
+      { title: "SPORT ⁴ᵏ", category: "live", genre: "sport", url: "https://live-aburayhan1109.telewebion.ir/ek/faratar/live/2160p/index.m3u8", img: "https://img.magnific.com/premium-vector/modern-gold-vector-logo-4k-ultra-hd-resolution_998164-983.jpg?semt=ais_hybrid&w=740&q=80" },
+      { title: "Sport Live ᴴᴰ", category: "live", genre: "sport", url: "https://ip100.radyotelekomtv.com:3034/stream/play.m3u8", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTOo3sU9nOf2RxzmkrcT4f8W2o1Q0WJL_-XiRzOz1caoQ&s=10" },
+      { title: "Sports Grid ᴴᴰ", category: "live", genre: "sport", url: "https://sportsgrid-tribal.amagi.tv/playlist1080p.m3u8", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSd8PyZhYpCppzhoYBMSEHq7rZ5-fvAW8XkcYcohQML6g&s=10" },
+      { title: "Eurosport 4K", category: "live", genre: "sport", url: "U2FsdGVkX19rd/ddlRN3kQP36ykRriHL4KsbfzMX90BqCdoPFq27xeMKSLPe47cIhS0f+9XC4wepMHv6mQKf4ZxIzGN/87VUZ5bLdf4PS+E=", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTr8VwhLC1UnWc4LO49a4CuaFPMFdbDTGUNdaF6QeCQjg&s=10" },
+      { title: "A SPOR ᴴᴰ", category: "live", genre: "sport", url: "https://rnttwmjcin.turknet.ercdn.net/lcpmvefbyo/aspor/aspor_1080p.m3u8", img: "https://iaspr.tmgrup.com.tr/v2/i/aspor-logo.png" },
+      { title: "GRAND SPORT ᴴᴰ", category: "live", genre: "sport", url: "https://northtelecom.b-cdn.net/GrandSport/1_1001_Video.m3u8", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTHv2I3oIZWIGIJTivoW8LKTZMMvpDmCr84WeVR0ER8FLhzxZSx5b2bUvEY&s=10" },
+      { title: "GEM SPORT ᴴᴰ", category: "live", genre: "sport", url: "https://northtelecom.b-cdn.net/GEMSPORTHD.m3u8", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcT1AiSYZzYFrEbH2kqVTMcIEm4zWN_86Zt_rlEZcTLkiCrJEytbq_ocizM_&s=10" },
+      { title: "Euro Sport-1", category: "live", genre: "sport", url: "https://speriamobene.com/live/Raffaeleamicofrancobott/cebQpgtsZF69/42603.m3u8", img: "https://upload.wikimedia.org/wikipedia/commons/e/e6/Eurosport_1_Logo_2015.png" },
+      { title: "Euro Sport-2", category: "live", genre: "sport", url: "https://speriamobene.com/live/Raffaeleamicofrancobott/cebQpgtsZF69/42604.m3u8", img: "https://upload.wikimedia.org/wikipedia/commons/d/d8/Eurosport_2_Logo_2015.svg" },
+      { title: "Top Clasico-24", category: "live", genre: "sport", url: "https://speriamobene.com/live/Raffaeleamicofrancobott/cebQpgtsZF69/35128.m3u8", img: "https://upload.wikimedia.org/wikipedia/commons/f/ff/Clasico_TV_logo_2012.png" },
+      { title: "Polsat Sport 1 HD", category: "live", genre: "sport", url: "U2FsdGVkX1+SdHkKLB9wzBqzBtou7xdNKH6B9hXtYRQdW0qs60W0uxC7eVbss6pHiW1232+Te1vFBYpHqMkNayE0wS6IsgLSWQVVOJpUXmls8Py6FbSDJ9+vX5UhYLPjZ0CjI2aA5VqrgNmpfChp5A==", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcT8XTlBuSnOIy5NBArVaxY8ZsQS71dbIl6wo5mSHCGxFA&s=10" },
+      { title: "Aro Sport", category: "live", genre: "sport", url: "U2FsdGVkX1/9axAbLvgzRewT+Bb499+++4DI17SVk7c+pjSNU9+vb5K+4JA7PMIxypt9A9vytk76BdAghZyRcs9pEVqz2J8PeyhHeDEY21hHiZb/EzUwvV6bSUb8Qt2+KSZ3DQfMC0sePfUnW5OyTs2Nu9me2ETGmfb7wRosq73jlujEBb1rej6GJHK4MDFxJIMwJh3oyYpR3tQSO/00MQlWPNWM3WbwMijDDcJhRxP00pRyk9bkjEZgotnghQynh3PXIU9mX5fj9KxGY9pu+n6IMRUhwegW/JPthTDTTAvULDnJWNkJZPYZ7jdw5aLD9iLoHJld2/qJP3txH7MIpOidmsSpqe1oqQxtQp/6su1Dij+ng1ul+eo9Vy/QF9zWVtgTKbuCxADJP1fNddyzK9DXhEHw3Lg1I7TRhHDpoXX3+A07LjfyFQtKgDwfp4v9zL1VG4hnJ6qHWmdaAMx8x9FDH9d+uSbmbyq/9/+IM1VjJvO61hq4o8/pOWpWlbG4OJCIbD6/Okxqv8PmDTGQHhxxEyKxSirsPMTXCBJUeb5ni7+Ayh4Mrq1fgFF9piv2BbWejgNUAy81AL7IaL3APk/hQYmsEQkdwOWBsUVlHRg=", img: "https://mixmedia.tv/wp-content/uploads/2022/08/nrt-sport.png" },
+      { title: "obsession 2025", category: "film", genre: "all", url: "http://130.193.166.118/sss/EnglishMovies1/2025/Obsession-NoSub.mp4", img: "https://www.goldenpages.uz/afisha-file/images/movie/10355286/preview.jpg" },
+      { title: "13Days 13Nights 2026", category: "film", genre: "all", url: "http://130.193.166.118/sss/EnglishMovies1/2025/13Days13Nights-NoSub.mp4", img: "https://pathefilms-site-prod.s3.eu-west-3.amazonaws.com/media/cache/cover/2025/05/07/19ebe671-f2f6-47eb-85c3-b51a552b3f14-13-jours-13-nuits-generique-inter-120x160-page-1.jpg/950c568fa7a9b954718cfdad5479b80d" },
+      { title: "Enola Holmes3 2026", category: "film", genre: "all", url: "http://130.193.166.118/sss/EnglishMovies1/2026/EnolaHolmes3-NoSub.mp4", img: "https://placehold.co/200x300/1e293b/38bdf8?text=Enola+3" },
+      { title: "Pretty Lethal 2026", category: "film", genre: "all", url: "http://130.193.166.118/sss/EnglishMovies1/2026/PrettyLethal-NoSub.mp4", img: "https://wevegotbackissues.com/wp-content/uploads/2026/03/1000067463.jpg" },
+      { title: "my dearest assassin 2026", category: "film", genre: "all", url: "http://130.193.166.118/sss/EnglishMovies1/2026/MyDearestAssassin-NoSub.mp4", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSXkO8kdj2Ydi7Df7kX_sNguecfvmaL26_gCZAtJm6yKA&s=10" },
+      { title: "The WomanIn TheWhite Car 2026", category: "film", genre: "film", url: "http://130.193.166.118/sss/EnglishMovies1/2025/TheWomanInTheWhiteCar-NoSub.mp4", img: "https://www.flickeringmyth.com/wp-content/uploads/2022/10/The-Woman-in-the-White-Car-3.jpg" },
+      { title: "tom clancy's jack ryan ghostwar 2026", category: "film", genre: "film", url: "http://130.193.166.118/sss/EnglishMovies1/2026/TomClancysJackRyanGhostWar-NoSub.mp4", img: "https://upload.wikimedia.org/wikipedia/en/f/f2/Jack_Ryan%2C_Ghost_War_poster.jpeg" },
+      { title: "Wicked: For Good 2025", category: "film", genre: "film", url: "http://130.193.166.118/sss/EnglishMovies1/2025/WickedForGood--NoSub.mp4", img: "https://img.vwassets.com/paradiso.nz/vertical_646a9560-ea7c-45f4-837a-70a1a748f21d.jpg" },
+      { title: "the punisher one last kill 2026", category: "film", genre: "film", url: "http://130.193.166.118/sss/EnglishMovies1/2026/ThePunisherOneLastKill-NoSub.mp4", img: "https://upload.wikimedia.org/wikipedia/en/a/a0/The_Punisher_One_Last_Kill_poster.jpg" },
+      { title: "Dirty Hands 2026", category: "film", genre: "film", url: "http://130.193.166.118/sss/EnglishMovies1/2026/DirtyHands-NoSub.mp4", img: "https://i0.wp.com/aftercredits.com/wp-content/uploads/2026/04/DirtyHandsPoster.jpg?resize=236%2C350&ssl=1" },
+      { title: "Greenland 2: Migration", category: "film", genre: "film", url: "http://130.193.166.118/sss/EnglishMovies1/2026/SevenSnipers-NoSub.mp4", img: "https://image.tmdb.org/t/p/w185/z2tqCJLsw6uEJ8nJV8BsQXGa3dr.jpg" },
+      { title: "Chum 2026", category: "film", genre: "film", url: "http://130.193.166.118/sss/EnglishMovies1/2026/Chum-NoSub.mp4", img: "https://m.media-amazon.com/images/M/MV5BNGU5MmViODEtM2I4Yi00M2Y4LWI5OGYtNThiNjA2NmRjM2I5XkEyXkFqcGc@._V1_.jpg" },
+      { title: "Agent Zero 2025", category: "film", genre: "film", url: "http://130.193.166.118/sss/EnglishMovies1/2025/AgentZero-NoSub.mp4", img: "https://m.media-amazon.com/images/I/811I+w3Dy-L._SL1500_.jpg" },
+      { title: "brothers under fire 2026", category: "film", genre: "film", url: "http://130.193.166.118/sss/EnglishMovies1/2026/BrothersUnderFire-NoSub.mp4", img: "https://m.media-amazon.com/images/M/MV5BZDYwZjZiYWItMWVlYi00NzVmLThmNDYtMjQzZDExYzI5ZmQ4XkEyXkFqcGc@._V1_.jpg" },
+      { title: "Fuze 2025", category: "film", genre: "film", url: "http://130.193.166.118/sss/EnglishMovies1/2025/Fuze-NoSub.mp4", img: "https://upload.wikimedia.org/wikipedia/en/9/92/Fuze_poster.jpeg" },
+      { title: "Killing Faith 2026", category: "film", genre: "film", url: "http://130.193.166.118/sss/EnglishMovies1/2025/KillingFaith-NoSub.mp4", img: "https://media.the-numbers.com/images/movie-posters/Killing-Faith-(Unkn).jpg" },
+      { title: "Michael 2026", category: "film", genre: "film", url: "http://130.193.166.118/sss/EnglishMovies1/2026/Michael-NoSub.mp4", img: "https://upload.wikimedia.org/wikipedia/en/3/37/Michael_%282026_film_poster%29.png" },
+      { title: "starbright 2026", category: "film", genre: "film", url: "http://130.193.166.118/sss/EnglishMovies1/2026/Starbright-NoSub.mp4", img: "https://media.the-numbers.com/images/movie-posters/Starbright-(2025).jpg" },
+      { title: "Apex 2026", category: "film", genre: "all", url: "http://130.193.166.118/sss/EnglishMovies1/2026/Apex-NoSub.mp4", img: "https://upload.wikimedia.org/wikipedia/en/0/0d/Apex_poster.jpg" },
+      { title: "GoKarts 2020", category: "film", genre: "film", url: "http://130.193.165.194/Flussonic247/EnglishMovies1/2020/GoKarts-NoSub.mp4", img: "https://decine21.com/img/upload/obras/go-karts-41620/src/go-karts-41620-c.jpg" },
+      { title: "Nightbooks 2026", category: "film", genre: "all", url: "http://130.193.165.194/Flussonic247/EnglishMovies1/2021/Nightbooks-NoSub.mp4", img: "https://upload.wikimedia.org/wikipedia/en/8/8e/Nightbooks_film_poster.jpg" },
+      { title: "The Mummy 2026", category: "film", genre: "all", url: "http://130.193.166.118/sss/EnglishMovies1/2026/TheMummy-NoSub.mp4", img: "https://upload.wikimedia.org/wikipedia/en/d/dc/Lee_Cronin%27s_The_Mummy.jpg" },
+      { title: "Just Breathe 2025", category: "film", genre: "all", url: "http://130.193.166.118/sss/EnglishMovies1/2025/JustBreathe-NoSub.mp4", img: "https://www.wog.ch/nas/cover_xl/br/br_justbreathe2025.jpg" },
+      { title: "The Expendables 2 2012", category: "film", genre: "all", url: "http://classicvod.zinamedia.net/hls/Movie-A8000/Kurdish/The-Expendables-2/The-Expendables-2.mp4/index.m3u8", img: "https://upload.wikimedia.org/wikipedia/en/e/ed/The_Expendables_2_poster.jpg" },
+      { title: "Cowboys And Aliens 2011", category: "film", genre: "all", url: "http://classicvod.zinamedia.net/hls/Movie-A8000/Kurdish/Cowboys-And-Aliens/Cowboys-And-Aliens.mp4/index.m3u8", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcR-2L_RVPAIspJ1yJaDoiSw8K583FwCU-ESndyy7SjP3Q&s=10" },
+      { title: "Eight Below 2006", category: "film", genre: "all", url: "http://classicvod.zinamedia.net/hls/Movie-A8000/Kurdish/Eight-Below/Eight-Below.mp4/index.m3u8", img: "https://m.media-amazon.com/images/I/71tz10Tr1kL._AC_UF894,1000_QL80_FMwebp_.jpg" },
+      { title: "Enemy at the gates 2001", category: "film", genre: "all", url: "http://classicvod.zinamedia.net/hls/Movie-A8000/Kurdish/Enemy-At-The-Gates/Enemy-At-The-Gates.mp4/index.m3u8", img: "https://c7.alamy.com/comp/F6K4GW/release-date-march-16-2001-movie-title-enemy-at-the-gates-studio-paramount-F6K4GW.jpg" },
+      { title: "MUTINY 2026", category: "film", genre: "all", url: "http://130.193.166.118/sss/EnglishMovies1/2026/Mutiny-NoSub.mp4", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTrkBEzGVa4ihNy0KKLgW88CISRp97UiZibUInJvBGRQg&s=10" },
+      { title: "The death of Robin Hood", category: "film", genre: "all", url: "http://aqage.goldcamel4k.com/movie/THZHR24/QU1XB6N/1464760.mp4", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcR5WAqdHmCctKMDnjGIXBNMJqYh-lvpiKSDFW6lgZ6mUA&s=10" },
+      { title: "Humint 2026 🎬", category: "film", genre: "all", url: "http://130.193.166.118/sss/EnglishMovies1/2026/Humint-NoSub.mp4", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQClvX2yV6dWKkI_mIi_BsjTq6PdNyIYwK0HyHbTpLfXw&s=10" },
+      { title: "Behind The Line Escape To Dunkirk", category: "film", genre: "all", url: "http://130.193.165.194/Flussonic247/EnglishMovies1/2020/BehindTheLineEscapeToDunkirk-NoSub.mp4", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQXo031-UDAOsnh4qw8beIUV8IBUU3Plqe6sjCyWMl_bQ&s=10" },
+      { title: "Midway", category: "film", genre: "all", url: "http://130.193.165.194/Flussonic247/EnglishMovies1/2019/Midway-NoSub.mp4", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQOTBdCizStCDl5CFLpAAOAdtxiBboRHNDni1oHSxsl6w&s=10" },
+      { title: "The Tiger", category: "film", genre: "all", url: "http://130.193.166.118/sss/EnglishMovies1/2025/TheTiger-NoSub.mp4", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcScUM-Unl0c8jMiMoA_8QJ2E5ZSbWdPDtwih2G2xpuvlw&s=10" },
+      { title: "Zoo topia2", category: "film", genre: "all", url: "http://130.193.166.118/sss/EnglishMovies1/2025/Zootopia2-NoSub.mp4", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRt64nM5j6wX2SBFovlFkLl1KBxlifgbUQapnPdhk3Dgg&s=10" },
+      { title: "Radio syz kurdi", category: "radio", genre: "kurdi", url: "https://stream.zeno.fm/zwgvp0uhnuovv/radiosyz.fm", img: "https://i.postimg.cc/528vMpK0/20260814-000341.png" },
+      { title: "Rudaw FM", category: "radio", genre: "kurdi", url: "U2FsdGVkX1/hMQYo/mSgX+NOSec59AwRvFZKbdaeCL+PgdSrbU13suHw6e1m3lWhMYoUpX9FiKuL6pWeuFwjGQ==", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRwV0JqskV0LlPsKIRh4Mr6vpM-BFgTXvb-txHamHYrTQ&s" },
+      { title: "Kurdish Radio", category: "radio", genre: "all", url: "U2FsdGVkX19MZPjoGnyYqLm2jIR9FURynPmTLeKaavXVriP7ajTsTSru+S3Lk2UJBogFCHlhN/hVX0Jbfwmt7kdjcFoMlSfjdh8JbCESR9s=", img: "https://i.postimg.cc/JzX5dYvf/20260712-200922.png" },
+      { title: "Dangi Gali Kurdistan", category: "radio", genre: "all", url: "U2FsdGVkX19wAPaSoshM8Y9YMqTrpj35/J3XIRiGVN030MgVU7sOVJ9EpN9bllDY7BV14SV4EIoUIw0qzg4gpw==", img: "https://i.postimg.cc/JzX5dYvf/20260712-200922.png" },
+      { title: "Play Radio", category: "radio", genre: "all", url: "U2FsdGVkX18SVvOsox8OoJpe+n3XolKg16uD68v2kO5kz+K+kHMEwylC56HIskJGZPX5FzcNZIw21vWlRIQXMw==", img: "https://i.postimg.cc/JzX5dYvf/20260712-200922.png" },
+      { title: "Sumer FM", category: "radio", genre: "all", url: "U2FsdGVkX1/gUvjpjU/7qqKYZVOSm1MKhuz3061VNrq0zdc6t6QYB3e8Ks7rW3Nbzqb62RMqPwBWermUC86yEw==", img: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQGQcxbpb0-5syrE1McPWbdyawNc7dNQtdIuVsJ1zAa-g&s=10" },
+      { title: "Radio Shafaq", category: "radio", genre: "all", url: "U2FsdGVkX1/qOJGku/ocOTi+48dYgXh9DstO2/eJghzfhv+2Eb5NMtSO0FLZ8Bphw7WZ5/9Ec4BLL6p1rUEyZA==", img: "https://i.postimg.cc/JzX5dYvf/20260712-200922.png" },
+      { title: "Dangi Gorran FM", category: "radio", genre: "all", url: "U2FsdGVkX1/e33mCS28gO6wuoUSZ5IWRoGlolhvbJIr95wdk0B1cjNlNmsrjvpfJfHFHfxrdCok5bLAzdmoPYQ==", img: "https://i.postimg.cc/JzX5dYvf/20260712-200922.png" },
+      { title: "Dangi Kurdi FM", category: "radio", genre: "all", url: "U2FsdGVkX1+IN0CybTNAZNEjR8EwSgjZnKdISkir4Uqf7KtbfSOU2UCaGxAXJPnq", img: "https://i.postimg.cc/JzX5dYvf/20260712-200922.png" },
+      { title: "Kirkuk FM", category: "radio", genre: "all", url: "U2FsdGVkX1+kaWGFyizw8ZC0lcb8s4pKuMEGIHgzhXrvec5QAo43Qt4fHIINxDMG3vGcFnSpbDd2u+tW2gqAmg==", img: "https://i.postimg.cc/JzX5dYvf/20260712-200922.png" },
+      { title: "Hawa Dijlah Radio", category: "radio", genre: "kurdi", url: "U2FsdGVkX181Svyia+p2TUDljbiMli3a2EmwxdD0f2MeU/iSZeH5UL61txfZL1b6emvFTiIk9Ick+uzGa7ayA3Q2f/XYEag62bAtsgGwDYo=", img: "https://i.postimg.cc/JzX5dYvf/20260712-200922.png" },
+      { title: "Dangi Islam", category: "radio", genre: "all", url: "U2FsdGVkX1+ifqVxRRfc9kiuenVF1HoinLFVjOSBsl+sOcokpyRL11+Hs8MKDT7ad+a76K5CjLJMY1SXxwbrGQ==", img: "https://i.postimg.cc/JzX5dYvf/20260712-200922.png" },
+      { title: "Radio Sunnat FM", category: "radio", genre: "all", url: "U2FsdGVkX1/yPH3TDjv5OSHbF/Z4H8YqbMlCiluLrA6H7U0saqL0977ttn3znnNdZXgoKYO/8h5C/ndsJVdNQg==", img: "https://i.postimg.cc/JzX5dYvf/20260712-200922.png" },
+      { title: "Speda FM", category: "radio", genre: "all", url: "U2FsdGVkX18mfaC5TU7BEAOOHzOFLjRTU5S1RAzQDetUk+71pb8Uq3grR3x8qUE8eZnbMcqqlvh7KvcYoj6Kbw==", img: "https://i.postimg.cc/JzX5dYvf/20260712-200922.png" },
+      { title: "رمضان شكور", category: "radio", genre: "all", url: "U2FsdGVkX1/2xazWd8u+oaBGq9CQjaLSrzw/7yJK7sACh7p64N0Ok2sCshx/+VjbMkImbbByf964JvDeaGE+5A==", img: "https://i.postimg.cc/JzX5dYvf/20260712-200922.png" }
+    ];
+
+    function normalizeImportedItems(rawItems) {
+      return (rawItems || []).map((item, idx) => {
+        const decrypted = decryptStreamUrl(item.url || "");
+        const gdrive = convertGoogleDriveUrl(decrypted);
+        return {
+          id: "krd_ch_" + idx + "_" + (item.title || "").replace(/\s+/g, "_").slice(0, 14),
+          name: item.title || "Channel",
+          group: mapImportedGroup(item.category, item.genre),
+          logo: item.img || "https://placehold.co/80x80/1e293b/38bdf8?text=TV",
+          mediaType: gdrive ? "gdrive-video" : "stream",
+          url: decrypted,
+          previewUrl: gdrive ? gdrive.previewUrl : ""
+        };
+      });
+    }
+
+    // Global Application State
+    const state = {
+      channels: [...TOP_CHANNELS, ...normalizeImportedItems(IMPORTED_KRD_CATALOG)],
+      currentChannel: null,
+      isPlaying: true,
+      isMuted: false,
+      filterTab: "all",
+      selectedCategory: "ALL",
+      lang: "en",
+      themeIndex: 0,
+      favorites: safeGetJSON(STORAGE_KEYS.FAVORITES, []),
+      pinned: safeGetJSON(STORAGE_KEYS.PINNED, []),
+      deleted: safeGetJSON(STORAGE_KEYS.DELETED, []),
+      customChannels: safeGetJSON(STORAGE_KEYS.CUSTOM, []),
+      hlsInstance: null,
+      synthAnimFrame: null,
+      welcomeTimerInterval: null,
+      welcomeSceneIndex: 0,
+      welcomeSecondsLeft: 60,
+      musicPlaying: false,
+      musicLoop: null
+    };
+
+    const THEMES = [
+      "bg-slate-950 text-slate-100",
+      "bg-zinc-950 text-zinc-100",
+      "bg-indigo-950 text-indigo-100",
+      "bg-emerald-950 text-emerald-100"
+    ];
+
+    function showToast(msg) {
+      const box = document.getElementById("toast-box");
+      if (!box) return;
+      box.textContent = msg;
+      box.classList.remove("hidden");
+      clearTimeout(box._timer);
+      box._timer = setTimeout(() => box.classList.add("hidden"), 3200);
+    }
+
+    function toggleLanguage() {
+      state.lang = state.lang === "en" ? "ku" : "en";
+      const sub = document.getElementById("subtitle-text");
+      if (sub) {
+        sub.textContent =
+          state.lang === "ku"
+            ? "شاشا تایبەت یا IPTV • بۆ ئایفۆن و سمارت تیڤی"
+            : "Private Screen IPTV • iPhone & Smart TV Ready";
+      }
+      showToast(state.lang === "ku" ? "زمان هاتە گوهۆڕین بۆ کوردی" : "Language switched to English");
+    }
+
+    function cycleTheme() {
+      state.themeIndex = (state.themeIndex + 1) % THEMES.length;
+      document.body.className = `${THEMES[state.themeIndex]} min-h-screen flex flex-col selection:bg-blue-600 selection:text-white`;
+      showToast(`Theme ${state.themeIndex + 1} applied`);
+    }
+
+    // Welcome Channel (#1) 1-Minute Scene Rotator & Unlimited Ambient Synth Music
+    const WELCOME_SCENES = [
+      {
+        title: "Welcome to GPKbox IPTV",
+        ku: "بەخێربێن بۆ GPKbox IPTV",
+        sub: "Enjoy unlimited entertainment, live Kurdish & international channels on your private screen.",
+        bg: "radial-gradient(circle at top, #38bdf8, transparent 65%)"
+      },
+      {
+        title: "Pure Kurdish & World TV",
+        ku: "باشترین کەنالێن کوردی و جیهانی",
+        sub: "Crystal-clear streaming designed for iPhone, iPad, Android, and Smart TV.",
+        bg: "radial-gradient(circle at center, #10b981, transparent 65%)"
+      },
+      {
+        title: "100% Private Screen Experience",
+        ku: "شاشەکا تایبەت بێ ئاریشە",
+        sub: "Watch smoothly inside your GPKbox screen with zero external player interruptions.",
+        bg: "radial-gradient(circle at bottom, #f59e0b, transparent 65%)"
+      },
+      {
+        title: "BJI KURDISTAN • GPKbox",
+        ku: "بژی کوردستان • GPKbox",
+        sub: "Thank you for watching GPKbox Smart IPTV. Switch channels anytime from the guide.",
+        bg: "radial-gradient(circle at top right, #ec4899, transparent 65%)"
+      }
+    ];
+
+    function startWelcomeAnimationLoop() {
+      stopWelcomeAnimationLoop();
+      state.welcomeSceneIndex = 0;
+      state.welcomeSecondsLeft = 60;
+      updateWelcomeSceneUI();
+
+      state.welcomeTimerInterval = setInterval(() => {
+        if (!state.isPlaying) return;
+        state.welcomeSecondsLeft -= 1;
+        if (state.welcomeSecondsLeft <= 0) {
+          state.welcomeSceneIndex = (state.welcomeSceneIndex + 1) % WELCOME_SCENES.length;
+          state.welcomeSecondsLeft = 60;
+        }
+        updateWelcomeSceneUI();
+      }, 1000);
+    }
+
+    function stopWelcomeAnimationLoop() {
+      if (state.welcomeTimerInterval) {
+        clearInterval(state.welcomeTimerInterval);
+        state.welcomeTimerInterval = null;
+      }
+    }
+
+    function updateWelcomeSceneUI() {
+      const scene = WELCOME_SCENES[state.welcomeSceneIndex];
+      const titleEl = document.getElementById("welcome-main-title");
+      const kuEl = document.getElementById("welcome-kurdish-title");
+      const subEl = document.getElementById("welcome-scene-subtitle");
+      const bgEl = document.getElementById("welcome-scene-bg");
+      const timerEl = document.getElementById("welcome-scene-timer");
+
+      if (titleEl) titleEl.textContent = scene.title;
+      if (kuEl) kuEl.textContent = scene.ku;
+      if (subEl) subEl.textContent = scene.sub;
+      if (bgEl) bgEl.style.background = scene.bg;
+      if (timerEl) timerEl.textContent = `Scene ${state.welcomeSceneIndex + 1}/4 • ${state.welcomeSecondsLeft}s`;
+    }
+
+    async function toggleWelcomeMusic(forceState) {
+      const btn = document.getElementById("welcome-music-btn");
+      const target = typeof forceState === "boolean" ? forceState : !state.musicPlaying;
+
+      if (!target) {
+        state.musicPlaying = false;
+        if (state.musicLoop) {
+          state.musicLoop.stop();
+          state.musicLoop.dispose();
+          state.musicLoop = null;
+        }
+        if (btn) btn.textContent = "🔇 Music: OFF";
+        return;
+      }
+
+      try {
+        await Tone.start();
+        if (state.musicLoop) {
+          state.musicLoop.stop();
+          state.musicLoop.dispose();
+        }
+        const synth = new Tone.PolySynth(Tone.Synth, {
+          oscillator: { type: "sine" },
+          envelope: { attack: 0.4, decay: 0.3, sustain: 0.5, release: 1.5 }
+        }).toDestination();
+        synth.volume.value = -14;
+
+        const chords = [
+          ["C4", "E4", "G4", "B4"],
+          ["A3", "C4", "E4", "G4"],
+          ["F3", "A3", "C4", "E4"],
+          ["G3", "B3", "D4", "F4"]
+        ];
+        let step = 0;
+        state.musicLoop = new Tone.Loop((time) => {
+          synth.triggerAttackRelease(chords[step % chords.length], "2n", time);
+          step++;
+        }, "1m").start(0);
+        Tone.Transport.start();
+        state.musicPlaying = true;
+        if (btn) btn.textContent = "🎵 Music: ON";
+      } catch (err) {
+        state.musicPlaying = false;
+        if (btn) btn.textContent = "🔇 Tap for Music";
+      }
+    }
+
+    // Live Clock Channel (#2) Updater
+    function startLiveClock() {
+      const update = () => {
+        const now = new Date();
+        const tEl = document.getElementById("live-clock-time");
+        const dEl = document.getElementById("live-clock-date");
+        const yEl = document.getElementById("live-clock-year");
+        if (tEl) tEl.textContent = now.toLocaleTimeString([], { hour12: false });
+        if (dEl) dEl.textContent = now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+        if (yEl) yEl.textContent = now.getFullYear();
+      };
+      update();
+      setInterval(update, 1000);
+    }
+
+    // Private Screen Canvas Renderer (Draws either live video frames or HD Broadcast fallback)
+    function startPrivateCanvasRenderer(channelName, isLiveVideo) {
+      stopPrivateCanvasRenderer();
+      const canvas = document.getElementById("private-screen-canvas");
+      const video = document.getElementById("hidden-video-decoder");
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      let tick = 0;
+
+      function renderFrame() {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        if (canvas.width !== Math.floor(rect.width) || canvas.height !== Math.floor(rect.height)) {
+          canvas.width = Math.max(320, Math.floor(rect.width));
+          canvas.height = Math.max(180, Math.floor(rect.height));
+        }
+
+        const w = canvas.width;
+        const h = canvas.height;
+
+        if (isLiveVideo && video && video.readyState >= 2) {
+          ctx.drawImage(video, 0, 0, w, h);
+        } else {
+          if (state.isPlaying) tick += 0.03;
+          const grad = ctx.createLinearGradient(0, 0, w, h);
+          grad.addColorStop(0, "#090d16");
+          grad.addColorStop(0.5, "#111c33");
+          grad.addColorStop(1, "#090d16");
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, w, h);
+
+          for (let i = 0; i < 4; i++) {
+            ctx.beginPath();
+            ctx.strokeStyle = `rgba(56, 189, 248, ${0.18 - i * 0.03})`;
+            ctx.lineWidth = 3;
+            for (let x = 0; x <= w; x += 16) {
+              const y = h * 0.5 + Math.sin(x * 0.012 + tick + i) * (28 + i * 12);
+              if (x === 0) ctx.moveTo(x, y);
+              else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+          }
+
+          ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
+          ctx.beginPath();
+          ctx.roundRect(w * 0.15, h * 0.3, w * 0.7, h * 0.4, 18);
+          ctx.fill();
+
+          ctx.fillStyle = "#38bdf8";
+          ctx.font = "bold 12px Inter, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(state.isPlaying ? "● GPKbox PRIVATE STREAM" : "❚❚ PAUSED", w / 2, h * 0.43);
+
+          ctx.fillStyle = "#ffffff";
+          ctx.font = `900 ${Math.max(18, Math.floor(w * 0.036))}px Inter, sans-serif`;
+          ctx.fillText(channelName || "GPKbox TV", w / 2, h * 0.55);
+        }
+
+        state.synthAnimFrame = requestAnimationFrame(renderFrame);
+      }
+
+      renderFrame();
+    }
+
+    function stopPrivateCanvasRenderer() {
+      if (state.synthAnimFrame) {
+        cancelAnimationFrame(state.synthAnimFrame);
+        state.synthAnimFrame = null;
+      }
+    }
+
+    // Play Channel Inside Private Screen
+    function playChannel(ch) {
+      if (!ch) return;
+      state.currentChannel = ch;
+      state.isPlaying = true;
+      updatePlayPauseButton();
+
+      const welcomeScreen = document.getElementById("welcome-anim-channel-screen");
+      const clockScreen = document.getElementById("clock-channel-screen");
+      const comingSoonScreen = document.getElementById("coming-soon-channel-screen");
+      const gdriveScreen = document.getElementById("gdrive-video-channel-screen");
+      const gdriveIframe = document.getElementById("gdrive-video-iframe");
+      const photoScreen = document.getElementById("photo-channel-screen");
+      const loader = document.getElementById("stream-loader");
+      const video = document.getElementById("hidden-video-decoder");
+
+      [welcomeScreen, clockScreen, comingSoonScreen, gdriveScreen, photoScreen, loader].forEach((el) => {
+        if (el) el.classList.add("hidden");
+      });
+      if (gdriveIframe) gdriveIframe.src = "";
+      stopWelcomeAnimationLoop();
+      stopPrivateCanvasRenderer();
+
+      if (state.hlsInstance) {
+        state.hlsInstance.destroy();
+        state.hlsInstance = null;
+      }
+      if (video) {
+        video.pause();
+        video.removeAttribute("src");
+        video.load();
+      }
+
+      const titleEl = document.getElementById("now-playing-title");
+      const groupEl = document.getElementById("now-playing-group");
+      if (titleEl) titleEl.textContent = ch.name;
+      if (groupEl) groupEl.textContent = `${ch.group || "Live TV"} • Private Screen`;
+
+      if (ch.mediaType === "welcome-anim") {
+        if (welcomeScreen) welcomeScreen.classList.remove("hidden");
+        startWelcomeAnimationLoop();
+        toggleWelcomeMusic(true);
+      } else if (ch.mediaType === "clock") {
+        if (clockScreen) clockScreen.classList.remove("hidden");
+      } else if (ch.mediaType === "coming-soon") {
+        if (comingSoonScreen) comingSoonScreen.classList.remove("hidden");
+      } else if (ch.mediaType === "gdrive-video") {
+        try {
+          if (gdriveIframe && ch.previewUrl) {
+            gdriveIframe.src = ch.previewUrl;
+          }
+          if (gdriveScreen) gdriveScreen.classList.remove("hidden");
+        } catch (err) {
+          console.error("Google Drive embed error:", err);
+        }
+      } else if (ch.mediaType === "photo") {
+        const img = document.getElementById("photo-channel-img");
+        const cap = document.getElementById("photo-channel-caption-text");
+        if (img) img.src = ch.url || "https://placehold.co/1920x1080/090d16/1e293b?text=+";
+        if (cap) cap.textContent = ch.captionText || ch.name;
+        if (photoScreen) photoScreen.classList.remove("hidden");
+      } else {
+        startPrivateCanvasRenderer(ch.name, true);
+        if (loader) loader.classList.remove("hidden");
+
+        const streamUrl = ch.url;
+        const proxiedUrl = `https://corsproxy.io/?${encodeURIComponent(streamUrl)}`;
+
+        if (window.Hls && Hls.isSupported() && streamUrl.includes(".m3u8")) {
+          const hls = new Hls({ enableWorker: true, lowLatencyMode: true });
+          state.hlsInstance = hls;
+          hls.loadSource(streamUrl);
+          hls.attachMedia(video);
+          hls.on(Hls.Events.MANIFEST_PARSED, () => {
+            if (loader) loader.classList.add("hidden");
+            video.muted = state.isMuted;
+            video.play().catch(() => {});
+          });
+          hls.on(Hls.Events.ERROR, (event, data) => {
+            if (data.fatal) {
+              if (!hls._triedProxy) {
+                hls._triedProxy = true;
+                hls.loadSource(proxiedUrl);
+              } else {
+                if (loader) loader.classList.add("hidden");
+                startPrivateCanvasRenderer(ch.name, false);
+              }
+            }
+          });
+        } else {
+          video.src = streamUrl;
+          video.muted = state.isMuted;
+          video.onloadeddata = () => {
+            if (loader) loader.classList.add("hidden");
+            video.play().catch(() => {});
+          };
+          video.onerror = () => {
+            if (loader) loader.classList.add("hidden");
+            startPrivateCanvasRenderer(ch.name, false);
+          };
+        }
+      }
+
+      renderChannelList();
+    }
+
+    function togglePlayPause() {
+      state.isPlaying = !state.isPlaying;
+      const video = document.getElementById("hidden-video-decoder");
+      if (video && video.src) {
+        if (state.isPlaying) video.play().catch(() => {});
+        else video.pause();
+      }
+      if (state.currentChannel && state.currentChannel.mediaType === "welcome-anim") {
+        toggleWelcomeMusic(state.isPlaying);
+      }
+      updatePlayPauseButton();
+    }
+
+    function updatePlayPauseButton() {
+      const btn = document.getElementById("play-pause-btn");
+      if (btn) btn.textContent = state.isPlaying ? "⏸ Pause" : "▶ Play";
+    }
+
+    function toggleMute() {
+      state.isMuted = !state.isMuted;
+      const video = document.getElementById("hidden-video-decoder");
+      if (video) video.muted = state.isMuted;
+      const btn = document.getElementById("mute-btn");
+      if (btn) btn.textContent = state.isMuted ? "🔇" : "🔊";
+    }
+
+    function togglePrivateFullscreen() {
+      const box = document.getElementById("private-screen-box");
+      if (!box) return;
+      if (!document.fullscreenElement) {
+        box.requestFullscreen?.().catch(() => {
+          box.classList.toggle("fixed");
+          box.classList.toggle("inset-0");
+          box.classList.toggle("z-50");
+          box.classList.toggle("rounded-none");
+        });
+      } else {
+        document.exitFullscreen?.();
+      }
+    }
+
+    function getOrderedChannels() {
+      return [...state.customChannels, ...state.channels].filter(
+        (c) => !state.deleted.includes(c.id)
+      );
+    }
+
+    function nextChannel() {
+      const list = getOrderedChannels();
+      if (!list.length) return;
+      const idx = list.findIndex((c) => state.currentChannel && c.id === state.currentChannel.id);
+      const next = list[(idx + 1) % list.length];
+      playChannel(next);
+    }
+
+    function prevChannel() {
+      const list = getOrderedChannels();
+      if (!list.length) return;
+      const idx = list.findIndex((c) => state.currentChannel && c.id === state.currentChannel.id);
+      const prev = list[(idx - 1 + list.length) % list.length];
+      playChannel(prev);
+    }
+
+    function setFilterTab(tab) {
+      state.filterTab = tab;
+      document.getElementById("tab-all")?.classList.toggle("bg-blue-600", tab === "all");
+      document.getElementById("tab-all")?.classList.toggle("text-white", tab === "all");
+      document.getElementById("tab-fav")?.classList.toggle("bg-blue-600", tab === "favorites");
+      document.getElementById("tab-fav")?.classList.toggle("text-white", tab === "favorites");
+      renderChannelList();
+    }
+
+    function setCategoryFilter(cat) {
+      state.selectedCategory = cat;
+      renderChannelList();
+    }
+
+    function toggleFavoriteChannel(e, id) {
+      e.stopPropagation();
+      if (state.favorites.includes(id)) {
+        state.favorites = state.favorites.filter((x) => x !== id);
+      } else {
+        state.favorites.push(id);
+      }
+      safeSetJSON(STORAGE_KEYS.FAVORITES, state.favorites);
+      renderChannelList();
+    }
+
+    function renderCategoryOptions() {
+      const select = document.getElementById("category-select");
+      if (!select) return;
+      const groups = new Set(["ALL"]);
+      getOrderedChannels().forEach((c) => groups.add(c.group || "General"));
+      const current = state.selectedCategory;
+      select.innerHTML = Array.from(groups)
+        .map((g) => `<option value="${g}" ${g === current ? "selected" : ""}>${g === "ALL" ? "All Groups" : g}</option>`)
+        .join("");
+    }
+
+    function renderChannelList() {
+      const container = document.getElementById("channel-list");
+      const badge = document.getElementById("channel-count-badge");
+      const searchVal = (document.getElementById("channel-search")?.value || "").toLowerCase().trim();
+      if (!container) return;
+
+      renderCategoryOptions();
+
+      let list = getOrderedChannels();
+      if (state.filterTab === "favorites") {
+        list = list.filter((c) => state.favorites.includes(c.id));
+      }
+      if (state.selectedCategory !== "ALL") {
+        list = list.filter((c) => (c.group || "General") === state.selectedCategory);
+      }
+      if (searchVal) {
+        list = list.filter((c) => c.name.toLowerCase().includes(searchVal));
+      }
+
+      if (badge) badge.textContent = list.length;
+
+      container.innerHTML = list
+        .map((ch, idx) => {
+          const active = state.currentChannel && state.currentChannel.id === ch.id;
+          const isFav = state.favorites.includes(ch.id);
+          return `
+            <div
+              tabindex="0"
+              data-ch-id="${ch.id}"
+              onclick='playChannelById("${ch.id}")'
+              class="tv-focusable channel-row-item flex items-center justify-between gap-2.5 p-2.5 rounded-xl cursor-pointer border transition ${
+                active
+                  ? "bg-blue-600/20 border-blue-500 text-white"
+                  : "bg-slate-950/70 hover:bg-slate-800/80 border-slate-800/80 text-slate-200"
+              }"
+            >
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="text-[11px] font-black text-slate-500 w-6 text-right">${idx + 1}</span>
+                <img src="${ch.logo || "https://placehold.co/64x64/1e293b/38bdf8?text=TV"}" onerror="this.src='https://placehold.co/64x64/1e293b/38bdf8?text=TV'" class="w-9 h-9 rounded-lg object-cover bg-slate-800 shrink-0" />
+                <div class="truncate">
+                  <p class="text-xs font-extrabold truncate">${ch.name}</p>
+                  <p class="text-[10px] text-slate-400 truncate">${ch.group || "Live TV"}</p>
+                </div>
+              </div>
+              <button
+                tabindex="-1"
+                onclick='toggleFavoriteChannel(event, "${ch.id}")'
+                class="px-2 py-1 rounded-lg text-xs font-bold ${isFav ? "text-amber-400" : "text-slate-600 hover:text-slate-300"}"
+                title="Favorite"
+              >
+                ★
+              </button>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    function playChannelById(id) {
+      const ch = getOrderedChannels().find((c) => c.id === id);
+      if (ch) playChannel(ch);
+    }
+
+    // Admin Modal & Custom Channel / M3U Handlers
+    function openAdminModal() {
+      document.getElementById("admin-modal")?.classList.remove("hidden");
+    }
+
+    function closeAdminModal() {
+      document.getElementById("admin-modal")?.classList.add("hidden");
+    }
+
+    function convertGoogleDriveUrl(url) {
+      const match = url.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) || url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+      if (match && match[1]) {
+        return {
+          fileId: match[1],
+          mediaType: "gdrive-video",
+          previewUrl: `https://drive.google.com/file/d/${match[1]}/preview`,
+          directDownloadUrl: `https://drive.google.com/uc?export=download&id=${match[1]}`
+        };
+      }
+      return null;
+    }
+
+    function addCustomChannelFromModal() {
+      const nameInput = document.getElementById("custom-ch-name");
+      const urlInput = document.getElementById("custom-ch-url");
+      const name = (nameInput?.value || "").trim() || "Custom Channel";
+      const url = (urlInput?.value || "").trim();
+      if (!url) {
+        showToast("Please enter a valid video or stream URL");
+        return;
+      }
+
+      const gdrive = convertGoogleDriveUrl(url);
+      const newCh = {
+        id: "custom_" + Date.now(),
+        name,
+        group: gdrive ? "GPK VIDEOS" : "Custom",
+        logo: "https://placehold.co/80x80/2563eb/ffffff?text=NEW",
+        mediaType: gdrive ? "gdrive-video" : "stream",
+        url,
+        previewUrl: gdrive ? gdrive.previewUrl : ""
+      };
+
+      state.customChannels.unshift(newCh);
+      safeSetJSON(STORAGE_KEYS.CUSTOM, state.customChannels);
+      if (nameInput) nameInput.value = "";
+      if (urlInput) urlInput.value = "";
+      closeAdminModal();
+      renderChannelList();
+      playChannel(newCh);
+      showToast(`Added "${name}"!`);
+    }
+
+    function parseM3UContent(text) {
+      const lines = text.split(/\r?\n/);
+      const parsed = [];
+      let pending = null;
+
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (trimmed.startsWith("#EXTINF:")) {
+          const nameMatch = trimmed.split(",").pop();
+          const groupMatch = trimmed.match(/group-title="([^"]*)"/i);
+          const logoMatch = trimmed.match(/tvg-logo="([^"]*)"/i);
+          pending = {
+            id: "m3u_" + parsed.length + "_" + Date.now(),
+            name: (nameMatch || "Channel").trim(),
+            group: groupMatch ? groupMatch[1] : "M3U Playlist",
+            logo: logoMatch ? logoMatch[1] : "",
+            mediaType: "stream"
+          };
+        } else if (trimmed && !trimmed.startsWith("#") && pending) {
+          const gdriveItem = convertGoogleDriveUrl(trimmed);
+          if (gdriveItem) {
+            pending.mediaType = "gdrive-video";
+            pending.previewUrl = gdriveItem.previewUrl;
+          }
+          pending.url = trimmed;
+          parsed.push(pending);
+          pending = null;
+        }
+      }
+      return parsed;
+    }
+
+    function handleM3UFileUpload(event) {
+      const file = event.target?.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        try {
+          const text = String(e.target?.result || "");
+          const parsed = parseM3UContent(text);
+          if (parsed.length) {
+            state.channels = [...TOP_CHANNELS, ...parsed];
+            renderChannelList();
+            closeAdminModal();
+            showToast(`Loaded ${parsed.length} channels from "${file.name}"!`);
+          } else {
+            showToast("No valid channels found in M3U file");
+          }
+        } catch (err) {
+          showToast("Error reading M3U file");
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    async function loadPlaylistFromInput() {
+      const input = document.getElementById("m3u-url-input");
+      let url = (input?.value || "").trim();
+      if (!url) {
+        showToast("Enter an M3U URL or Google Drive M3U link");
+        return;
+      }
+
+      const gdriveMatch = convertGoogleDriveUrl(url);
+      if (gdriveMatch) {
+        url = gdriveMatch.directDownloadUrl;
+      }
+
+      showToast("Loading M3U playlist...");
+      const proxies = [
+        `https://corsproxy.io/?${encodeURIComponent(url)}`,
+        `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`,
+        url
+      ];
+
+      for (const fetchUrl of proxies) {
+        try {
+          const res = await fetch(fetchUrl);
+          if (!res.ok) continue;
+          const text = await res.text();
+          const parsed = parseM3UContent(text);
+          if (parsed.length) {
+            state.channels = [...TOP_CHANNELS, ...parsed];
+            renderChannelList();
+            closeAdminModal();
+            showToast(`Loaded ${parsed.length} channels from M3U!`);
+            return;
+          }
+        } catch (e) {}
+      }
+      showToast("Could not fetch M3U (check Google Drive sharing is Public)");
+    }
+
+    // Live Cloud Sync from JSONBin so any visitor sees all updated channels automatically
+    async function syncLiveCloudCatalog() {
+      try {
+        const res = await fetch(`https://api.jsonbin.io/v3/b/${KRD_SERVER_BIN}/latest`, {
+          headers: { "X-Access-Key": KRD_API_KEY }
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        const remoteMovies = data?.record?.movies;
+        if (Array.isArray(remoteMovies) && remoteMovies.length > 0) {
+          const normalized = normalizeImportedItems(remoteMovies);
+          state.channels = [...TOP_CHANNELS, ...normalized];
+          renderChannelList();
+        }
+      } catch (e) {}
+    }
+
+    // Universal Remote Control Support (Smart TV, Android TV, Fire TV, Apple TV, Tizen, webOS, VIDAA)
+    function initUniversalRemoteControl() {
+      try {
+        if (window.tizen && window.tizen.tvinputdevice) {
+          ["MediaPlayPause", "MediaPlay", "MediaPause", "ChannelUp", "ChannelDown", "VolumeUp", "VolumeDown", "VolumeMute"].forEach((k) => {
+            try { window.tizen.tvinputdevice.registerKey(k); } catch (e) {}
+          });
+        }
+      } catch (e) {}
+
+      window.addEventListener("keydown", function (e) {
+        const keyCode = e.keyCode || e.which;
+        const key = e.key;
+        const tag = document.activeElement ? document.activeElement.tagName.toLowerCase() : "";
+        const isTyping = tag === "input" || tag === "textarea" || tag === "select";
+
+        // Channel Up / Down (TV Remote CH+ / CH-)
+        if (keyCode === 427 || keyCode === 166 || keyCode === 33 || key === "ChannelUp" || key === "PageUp") {
+          e.preventDefault();
+          prevChannel();
+          return;
+        }
+        if (keyCode === 428 || keyCode === 167 || keyCode === 34 || key === "ChannelDown" || key === "PageDown") {
+          e.preventDefault();
+          nextChannel();
+          return;
+        }
+
+        // Media Play / Pause / Mute keys
+        if (keyCode === 415 || keyCode === 19 || keyCode === 179 || key === "MediaPlayPause" || key === "MediaPlay" || key === "MediaPause") {
+          e.preventDefault();
+          togglePlayPause();
+          return;
+        }
+        if (keyCode === 449 || keyCode === 173 || key === "AudioVolumeMute" || key === "VolumeMute") {
+          e.preventDefault();
+          toggleMute();
+          return;
+        }
+
+        // Back / Return / Esc (Exit Fullscreen or Close Modal)
+        if (keyCode === 27 || keyCode === 10009 || keyCode === 461 || keyCode === 10182 || key === "Escape" || key === "GoBack") {
+          const modal = document.getElementById("admin-modal");
+          if (modal && !modal.classList.contains("hidden")) {
+            closeAdminModal();
+            e.preventDefault();
+            return;
+          }
+          if (document.fullscreenElement) {
+            document.exitFullscreen?.();
+            e.preventDefault();
+            return;
+          }
+        }
+
+        if (isTyping) return;
+
+        // D-Pad Navigation (Up / Down / Left / Right / OK)
+        const focusables = Array.from(document.querySelectorAll(".tv-focusable")).filter(
+          (el) => el.offsetParent !== null
+        );
+        if (!focusables.length) return;
+        let idx = focusables.indexOf(document.activeElement);
+
+        if (keyCode === 40 || keyCode === 20 || key === "ArrowDown") {
+          e.preventDefault();
+          const nextIdx = idx < 0 ? 0 : Math.min(focusables.length - 1, idx + 1);
+          focusables[nextIdx].focus();
+          focusables[nextIdx].scrollIntoView({ block: "nearest", behavior: "smooth" });
+        } else if (keyCode === 38 || keyCode === 19 || key === "ArrowUp") {
+          e.preventDefault();
+          const prevIdx = idx <= 0 ? 0 : idx - 1;
+          focusables[prevIdx].focus();
+          focusables[prevIdx].scrollIntoView({ block: "nearest", behavior: "smooth" });
+        } else if (keyCode === 39 || keyCode === 22 || key === "ArrowRight") {
+          if (document.fullscreenElement) {
+            e.preventDefault();
+            nextChannel();
+          } else if (idx >= 0 && idx + 1 < focusables.length) {
+            e.preventDefault();
+            focusables[idx + 1].focus();
+          }
+        } else if (keyCode === 37 || keyCode === 21 || key === "ArrowLeft") {
+          if (document.fullscreenElement) {
+            e.preventDefault();
+            prevChannel();
+          } else if (idx > 0) {
+            e.preventDefault();
+            focusables[idx - 1].focus();
+          }
+        } else if (keyCode === 13 || keyCode === 66 || keyCode === 23 || key === "Enter" || key === "Select") {
+          if (document.activeElement && document.activeElement.classList.contains("tv-focusable")) {
+            e.preventDefault();
+            document.activeElement.click();
+          } else if (document.fullscreenElement) {
+            e.preventDefault();
+            togglePlayPause();
+          }
+        }
+      });
+    }
+
+    // Boot App
+    window.onload = function () {
+      startLiveClock();
+      initUniversalRemoteControl();
+      renderChannelList();
+      const firstChannel = getOrderedChannels()[0];
+      if (firstChannel) {
+        playChannel(firstChannel);
+      }
+      syncLiveCloudCatalog();
+    };
+  </script>
+</body>
+</html>
